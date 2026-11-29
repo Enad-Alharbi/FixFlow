@@ -110,6 +110,15 @@ describe('LanguageService.init with a tenant default', () => {
     expect(document.documentElement.lang).toBe('ar');
   });
 
+  it("puts the signed-in user's stored preference before this device's choice and the tenant default", async () => {
+    localStorage.setItem('fixflow.language', 'en');
+
+    await TestBed.inject(LanguageService).init('en', 'ar');
+
+    expect(document.documentElement.lang).toBe('ar');
+    expect(localStorage.getItem('fixflow.language')).toBe('en'); // applied, not overwritten
+  });
+
   it("keeps the user's own saved choice over the tenant default", async () => {
     localStorage.setItem('fixflow.language', 'en');
 

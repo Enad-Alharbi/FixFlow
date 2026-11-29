@@ -1,0 +1,187 @@
+<ng-container *transloco="let t">
+  @if (user(); as me) {
+    <header class="page-header">
+      <div class="title">
+        <h1>{{ t('profile.title') }}</h1>
+        <bdi class="muted">{{ me.displayName }}</bdi>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="main">
+        <form
+          class="panel"
+          (submit)="saveProfile($event)"
+          novalidate
+          aria-labelledby="details-title"
+        >
+          <h2 id="details-title">{{ t('profile.details') }}</h2>
+          <app-field
+            [label]="t('users.fields.displayName')"
+            [error]="profileFieldError('displayName', t)"
+          >
+            <input appInput [formControl]="profile.controls.displayName" dir="auto" />
+          </app-field>
+          <app-field
+            [label]="t('users.fields.phone')"
+            [hint]="t('users.fields.phoneHint')"
+            [error]="profileFieldError('phone', t)"
+          >
+            <input
+              appInput
+              type="tel"
+              [formControl]="profile.controls.phone"
+              autocomplete="tel"
+              dir="ltr"
+            />
+          </app-field>
+          <app-field [label]="t('profile.language')" [hint]="t('profile.languageHint')">
+            <select appInput [formControl]="profile.controls.preferredLanguage">
+              <option value="">{{ t('profile.languageAuto') }}</option>
+              <option value="en" lang="en">{{ t('language.names.en') }}</option>
+              <option value="ar" lang="ar">{{ t('language.names.ar') }}</option>
+            </select>
+          </app-field>
+
+          <div role="alert">
+            @if (alertKey(profileError()); as key) {
+              <p class="alert">
+                <tabler-icon [icon]="icons.alert" aria-hidden="true" /><span>{{ t(key) }}</span>
+              </p>
+            }
+          </div>
+          <div class="form-actions">
+            <button
+              appButton
+              variant="primary"
+              type="submit"
+              [disabled]="profile.pristine"
+              [loading]="savingProfile()"
+            >
+              {{ t('common.save') }}
+            </button>
+          </div>
+        </form>
+
+        <form
+          class="panel"
+          (submit)="changePassword($event)"
+          novalidate
+          aria-labelledby="password-title"
+        >
+          <h2 id="password-title">{{ t('profile.password.title') }}</h2>
+          <p class="muted">{{ t('profile.password.note') }}</p>
+
+          <!-- A hidden username lets password managers save the new password for the right account. -->
+          <input
+            class="visually-hidden"
+            type="text"
+            autocomplete="username"
+            [value]="me.userName"
+            tabindex="-1"
+            aria-hidden="true"
+            readonly
+          />
+          <app-field
+            [label]="t('profile.password.current')"
+            [error]="
+              passwordCode('currentPassword')
+                ? t(apiErrors.codeKey(passwordCode('currentPassword')!))
+                : null
+            "
+          >
+            <input
+              appInput
+              [type]="showPasswords() ? 'text' : 'password'"
+              [formControl]="password.controls.currentPassword"
+              autocomplete="current-password"
+              dir="ltr"
+            />
+            <button
+              fieldEnd
+              type="button"
+              appButton
+              variant="ghost"
+              [attr.aria-pressed]="showPasswords()"
+              [attr.aria-label]="t('profile.password.show')"
+              (click)="showPasswords.set(!showPasswords())"
+            >
+              <tabler-icon [icon]="showPasswords() ? icons.hide : icons.show" aria-hidden="true" />
+            </button>
+          </app-field>
+          <app-field
+            [label]="t('profile.password.new')"
+            [error]="
+              passwordCode('newPassword')
+                ? t(apiErrors.codeKey(passwordCode('newPassword')!))
+                : null
+            "
+          >
+            <input
+              appInput
+              [type]="showPasswords() ? 'text' : 'password'"
+              [formControl]="password.controls.newPassword"
+              autocomplete="new-password"
+              dir="ltr"
+            />
+          </app-field>
+          <app-password-checklist [password]="newPassword()" />
+          <app-field
+            [label]="t('profile.password.confirm')"
+            [error]="
+              passwordCode('confirmPassword')
+                ? t(apiErrors.codeKey(passwordCode('confirmPassword')!))
+                : null
+            "
+          >
+            <input
+              appInput
+              [type]="showPasswords() ? 'text' : 'password'"
+              [formControl]="password.controls.confirmPassword"
+              autocomplete="new-password"
+              dir="ltr"
+            />
+          </app-field>
+
+          <div role="alert">
+            @if (alertKey(passwordError()); as key) {
+              <p class="alert">
+                <tabler-icon [icon]="icons.alert" aria-hidden="true" /><span>{{
+                  t(key, { until: lockoutEnd(passwordError()) | localDate: 'time' })
+                }}</span>
+              </p>
+            }
+          </div>
+          <div class="form-actions">
+            <button appButton variant="primary" type="submit" [loading]="changingPassword()">
+              {{ t('profile.password.submit') }}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <aside class="panel facts" aria-labelledby="account-title">
+        <h2 id="account-title">{{ t('profile.account') }}</h2>
+        <dl>
+          <dt>{{ t('users.fields.userName') }}</dt>
+          <dd>
+            <bdi>{{ me.userName }}</bdi>
+          </dd>
+          <dt>{{ t('users.fields.email') }}</dt>
+          <dd>
+            <bdi>{{ me.email }}</bdi>
+          </dd>
+          <dt>{{ t('users.fields.role') }}</dt>
+          <dd>{{ t('roles.' + me.role) }}</dd>
+          @if (me.tenant; as tenant) {
+            <dt>{{ t('users.tenant') }}</dt>
+            <dd>
+              <bdi>{{ tenant.name }}</bdi>
+            </dd>
+          }
+        </dl>
+        <p class="muted">{{ t('profile.accountNote') }}</p>
+      </aside>
+    </div>
+  }
+</ng-container>

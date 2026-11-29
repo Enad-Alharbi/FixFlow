@@ -71,8 +71,8 @@ export class SignIn {
     try {
       const { login, password } = this.form.getRawValue();
       const user = await this.auth.signIn(login, password);
-      // Language order: saved choice -> tenant default -> browser -> English.
-      await this.language.init(user.tenant?.defaultLanguage);
+      // Language order: the user's preference -> saved choice -> tenant default -> browser -> English.
+      await this.language.init(user.tenant?.defaultLanguage, user.preferredLanguage);
       await this.router.navigateByUrl(this.safeReturnUrl() ?? this.auth.homeUrl());
     } catch (error) {
       this.error.set(error);

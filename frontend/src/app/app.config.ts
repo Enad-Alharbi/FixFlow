@@ -32,7 +32,7 @@ export const appConfig: ApplicationConfig = {
       const auth = inject(AuthService);
       const language = inject(LanguageService);
       await auth.restore();
-      await language.init(auth.user()?.tenant?.defaultLanguage);
+      await language.init(auth.user()?.tenant?.defaultLanguage, auth.user()?.preferredLanguage);
     }),
   ],
 };

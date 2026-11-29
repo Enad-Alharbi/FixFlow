@@ -90,6 +90,19 @@ describe('auth', () => {
     );
   });
 
+  it('sends the token to change-password but not to the cookie-only refresh', async () => {
+    await signIn();
+    const client = TestBed.inject(HttpClient);
+
+    client.post(`${AUTH_URL}/password`, {}).subscribe();
+    client.post(`${AUTH_URL}/refresh`, null).subscribe();
+
+    expect(http.expectOne(`${AUTH_URL}/password`).request.headers.get('Authorization')).toBe(
+      'Bearer token-1',
+    );
+    expect(http.expectOne(`${AUTH_URL}/refresh`).request.headers.has('Authorization')).toBe(false);
+  });
+
   it('on 401 refreshes once and retries with the new token', async () => {
     await signIn();
     const result = firstValueFrom(

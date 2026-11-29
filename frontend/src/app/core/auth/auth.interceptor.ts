@@ -5,6 +5,8 @@ import { catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AUTH_URL, AuthService } from './auth.service';
 
+const COOKIE_ENDPOINTS = ['sign-in', 'refresh', 'sign-out'];
+
 /**
  * Attaches the access token to API calls. On a 401 it refreshes once and retries; if that fails the session is over.
  * The token is sent only to our own API (never to a third-party URL).
@@ -14,8 +16,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const router = inject(Router);
 
   const isApi = request.url.startsWith(`${environment.apiUrl}/api/`);
-  const isAuthEndpoint = request.url.startsWith(`${AUTH_URL}/`) && !request.url.endsWith('/me');
-  if (!isApi || isAuthEndpoint) return next(request); // sign-in/refresh/sign-out use the cookie, not the token
+  // sign-in/refresh/sign-out use the cookie, not the token (/me and /password need the token).
+  const isCookieEndpoint = COOKIE_ENDPOINTS.some((path) => request.url === `${AUTH_URL}/${path}`);
+  if (!isApi || isCookieEndpoint) return next(request);
 
   const token = auth.accessToken();
   return next(withToken(request, token)).pipe(

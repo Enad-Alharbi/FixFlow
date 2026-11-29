@@ -20,6 +20,9 @@ export interface CurrentUser {
   userName: string;
   email: string;
   displayName: string;
+  phone: string | null;
+  /** null = no preference: the tenant default (or browser) decides. */
+  preferredLanguage: Language | null;
   role: UserRole;
   tenant: TenantSummary | null; // null for the Platform Admin
 }
@@ -51,6 +54,11 @@ export class AuthService {
   readonly isPlatformAdmin = computed(() => this.user()?.role === 'PlatformAdmin');
   /** Where this user's app starts: the Control Panel or the tenant app. */
   readonly homeUrl = computed(() => (this.isPlatformAdmin() ? '/platform' : '/'));
+
+  /** After the user edits their own profile: the shell and language follow the new copy. */
+  setUser(user: CurrentUser): void {
+    this.session.update((s) => s && { ...s, user });
+  }
 
   accessToken(): string | null {
     return this.session()?.accessToken ?? null;

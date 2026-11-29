@@ -26,6 +26,13 @@ const devRoutes: Route[] =
 
 const shell = () => import('./layouts/shell/shell').then((m) => m.Shell);
 
+// Your own profile, in both planes (Phase 5). Its strings are in the root files, which both planes load.
+const profile: Route = {
+  path: 'profile',
+  title: 'titles.profile',
+  loadComponent: () => import('./features/profile/profile-page').then((m) => m.ProfilePage),
+};
+
 // `title` values are translation keys (TranslatedTitleStrategy). Guards only route people; the API enforces access.
 export const routes: Routes = [
   {
@@ -49,6 +56,7 @@ export const routes: Routes = [
     data: { plane: 'platform' },
     children: [
       { ...systemStatus, path: 'system' },
+      profile,
       {
         path: '',
         // Control Panel strings (alias: platform), loaded once for every page below.
@@ -67,6 +75,7 @@ export const routes: Routes = [
     children: [
       ...devRoutes,
       systemStatus,
+      profile,
       // Supervisor user management: the Control Panel's user screens, pointed at api/users (Phase 5).
       {
         path: 'users',

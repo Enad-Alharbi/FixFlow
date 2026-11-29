@@ -19,7 +19,8 @@
     "styleGuide": "Style guide",
     "tenants": "Tenants",
     "dashboard": "Dashboard",
-    "users": "Users"
+    "users": "Users",
+    "profile": "My profile"
   },
   "status": {
     "submitted": "Submitted",
@@ -54,7 +55,8 @@
     "dashboard": "Dashboard",
     "users": "Users",
     "deletedUsers": "Deleted users",
-    "user": "User"
+    "user": "User",
+    "profile": "My profile"
   },
   "passwordRules": {
     "length": "{{min}}–{{max}} characters",
@@ -115,7 +117,10 @@
       "deleted": "This user has been deleted.",
       "not_deleted": "This user isn't deleted.",
       "self": "You can't do this to your own account.",
-      "confirmation_mismatch": "That isn't this user's username."
+      "confirmation_mismatch": "That isn't this user's username.",
+      "password_same": "Choose a password different from your current one.",
+      "password_mismatch": "The passwords don't match.",
+      "language_invalid": "Choose a language."
     },
     "concurrency": {
       "conflict": "Someone else changed this in the meantime. Reload to see their version, then make your change again."
@@ -226,5 +231,25 @@
     "lockedUntil": "Locked until {{time}}",
     "deactivated": "Deactivated",
     "deleted": "Deleted"
+  },
+  "profile": {
+    "title": "My profile",
+    "details": "Your details",
+    "language": "Language",
+    "languageAuto": "Automatic",
+    "languageHint": "Automatic uses your organization's language. Switching language in the top bar also saves it here.",
+    "saved": "Profile saved.",
+    "account": "Account",
+    "accountNote": "To change your username, email or role, ask your supervisor or the platform administrator.",
+    "password": {
+      "title": "Change password",
+      "note": "You stay signed in here; you're signed out on your other devices.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm new password",
+      "show": "Show passwords",
+      "submit": "Change password",
+      "done": "Password changed. You were signed out on your other devices."
+    }
   }
 }

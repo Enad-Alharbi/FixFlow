@@ -27,11 +27,13 @@ export class LanguageService {
 
   /**
    * Picks the language and loads its root strings (at startup before the first render, and again after sign-in).
-   * Order: the user's own choice (saved on this device) -> the tenant's default -> browser language -> English.
-   * A per-user preference stored on the server replaces "saved on this device" in Phase 5.
+   * Order (CLAUDE.md §13.1): the signed-in user's preference (stored on the server) -> the choice saved on this
+   * device (made before signing in) -> the tenant's default -> browser language -> English.
    */
-  async init(tenantDefault?: Language): Promise<void> {
-    await this.use(this.saved() ?? tenantDefault ?? this.fromBrowser() ?? 'en', { persist: false });
+  async init(tenantDefault?: Language, preferred?: Language | null): Promise<void> {
+    await this.use(preferred ?? this.saved() ?? tenantDefault ?? this.fromBrowser() ?? 'en', {
+      persist: false,
+    });
   }
 
   async use(language: Language, { persist = true } = {}): Promise<void> {
