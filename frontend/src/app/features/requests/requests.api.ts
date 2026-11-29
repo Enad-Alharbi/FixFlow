@@ -63,6 +63,11 @@ export interface CreateRequestBody {
   suggestedPriority: ApiPriority;
 }
 
+export interface UpdateRequestBody extends CreateRequestBody {
+  priority: ApiPriority | null;
+  rowVersion: string;
+}
+
 export const REQUESTS_URL = `${environment.apiUrl}/api/requests`;
 
 /** "REQ-000123": the per-tenant number as people say it. */
@@ -77,5 +82,14 @@ export class RequestsApi {
 
   create(body: CreateRequestBody): Promise<RequestDetails> {
     return firstValueFrom(this.http.post<RequestDetails>(REQUESTS_URL, body));
+  }
+
+  /** The whole editable state plus the version it was read at (409 concurrency.conflict if it changed since). */
+  update(id: string, body: UpdateRequestBody): Promise<RequestDetails> {
+    return firstValueFrom(this.http.put<RequestDetails>(`${REQUESTS_URL}/${id}`, body));
+  }
+
+  cancel(id: string): Promise<RequestDetails> {
+    return firstValueFrom(this.http.post<RequestDetails>(`${REQUESTS_URL}/${id}/cancel`, null));
   }
 }

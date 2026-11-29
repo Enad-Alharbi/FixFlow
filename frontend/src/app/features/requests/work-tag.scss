@@ -146,3 +146,79 @@
   font-size: var(--fs-sm);
   font-weight: var(--fw-regular);
 }
+
+h1.title {
+  font-size: var(--fs-3xl);
+}
+
+// The rail runs edge to edge along the bottom of the tag, under a hairline.
+.rail {
+  display: flex;
+  margin: var(--space-2) 0 calc(var(--space-5) * -1);
+  margin-inline: calc(var(--space-10) * -1) calc(var(--space-4) * -1);
+  padding: 0;
+  border-block-start: var(--border-width) solid var(--color-border-soft);
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  list-style: none;
+
+  @include bp.from(md) {
+    margin-inline: calc(var(--space-11) * -1) calc(var(--space-6) * -1);
+  }
+
+  li {
+    flex: 1;
+    margin-block-start: calc(var(--border-width) * -1);
+    padding: var(--space-2) var(--space-1) var(--space-3);
+    border-block-start: var(--space-1) solid transparent;
+    text-align: center;
+  }
+
+  .done {
+    border-color: var(--color-text);
+    color: var(--color-text);
+  }
+
+  .now {
+    border-color: var(--rail-now);
+    color: var(--rail-now);
+    font-weight: var(--fw-semibold);
+  }
+
+  // Phones: all five segments stay, but only the current step keeps its label.
+  @media (width < 480px) {
+    li:not(.now) {
+      padding-block-end: 0;
+      font-size: 0;
+    }
+
+    .now {
+      flex: 2;
+    }
+  }
+}
+
+// The current step takes its status colour; Submitted's band is white, so it uses the ink outline colour.
+.rail[data-status='submitted'] {
+  --rail-now: var(--status-submitted-fg);
+}
+
+.rail[data-status='assigned'] {
+  --rail-now: var(--status-assigned-bg);
+}
+
+.rail[data-status='inProgress'] {
+  --rail-now: var(--color-text); // safety yellow is too light for text on white…
+
+  .now {
+    border-color: var(--status-in-progress-bg); // …but fine as the bar
+  }
+}
+
+.rail[data-status='resolved'] {
+  --rail-now: var(--status-resolved-bg);
+}
+
+.rail[data-status='closed'] {
+  --rail-now: var(--status-closed-bg);
+}

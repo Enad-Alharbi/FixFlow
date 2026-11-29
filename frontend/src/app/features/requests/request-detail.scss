@@ -1,0 +1,81 @@
+@use 'styles/breakpoints' as bp;
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+// Phones: one column, the actions under the tag. Wide screens: the actions beside it, as in the prototype.
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+
+  @include bp.from(lg) {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.edit {
+  display: grid;
+  gap: var(--space-3);
+
+  h2 {
+    font-size: var(--fs-xl);
+  }
+}
+
+.description {
+  margin: 0;
+  max-inline-size: 68ch;
+  white-space: pre-line; // keep the requester's line breaks
+  overflow-wrap: anywhere;
+}
+
+.side {
+  gap: var(--space-4);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.side-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+dl {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+dt {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}
+
+dd {
+  margin: 0;
+}
+
+.date {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.skeleton-tag {
+  block-size: calc(var(--space-11) * 3);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-skeleton);
+}

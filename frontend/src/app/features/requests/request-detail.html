@@ -1,0 +1,85 @@
+<ng-container *transloco="let t">
+  <a class="back-link" routerLink="/requests">
+    <tabler-icon class="icon-mirror" [icon]="icons.back" aria-hidden="true" />{{
+      t(isSupervisor() ? 'requests.title' : 'requests.myTitle')
+    }}
+  </a>
+
+  @if (request.error(); as loadError) {
+    <p class="alert" role="alert">
+      <tabler-icon [icon]="icons.alert" aria-hidden="true" />{{ t(apiErrors.key(loadError)) }}
+    </p>
+  } @else if (request.value(); as r) {
+    <div class="layout">
+      <div class="main">
+        <app-work-tag [request]="r" [page]="true" />
+
+        @if (editing()) {
+          <section aria-labelledby="edit-heading" class="edit">
+            <h2 id="edit-heading">{{ t('requests.editTitle') }}</h2>
+            <app-request-form
+              [request]="r"
+              [submitLabel]="t('common.save')"
+              (saved)="saved($event)"
+              (cancelled)="editing.set(false)"
+              (conflict)="request.reload()"
+            />
+          </section>
+        } @else {
+          <section class="panel" aria-labelledby="description-heading">
+            <h2 id="description-heading">{{ t('requests.fields.description') }}</h2>
+            <p class="description" dir="auto">{{ r.description }}</p>
+          </section>
+        }
+      </div>
+
+      <aside class="panel side" [attr.aria-label]="t('requests.next.label')">
+        <h2>{{ t('requests.next.label') }}</h2>
+        @if (r.actions.length === 0) {
+          <p class="muted">{{ t('requests.next.nothing') }}</p>
+        } @else {
+          <p class="muted">
+            {{ t(r.actions.includes('edit') ? 'requests.next.owner' : 'requests.next.triage') }}
+          </p>
+          <div class="side-actions">
+            @if (canChange() && !editing()) {
+              <button appButton variant="primary" type="button" (click)="editing.set(true)">
+                <tabler-icon [icon]="icons.edit" aria-hidden="true" />{{
+                  t(r.actions.includes('edit') ? 'requests.edit' : 'requests.triage')
+                }}
+              </button>
+            }
+            @if (r.actions.includes('cancel')) {
+              <button
+                appButton
+                variant="danger"
+                type="button"
+                [loading]="cancelling()"
+                (click)="cancel(r)"
+              >
+                <tabler-icon [icon]="icons.cancel" aria-hidden="true" />{{
+                  t('requests.cancelRequest')
+                }}
+              </button>
+            }
+          </div>
+        }
+        <div role="alert">
+          @if (error(); as e) {
+            <p class="alert">
+              <tabler-icon [icon]="icons.alert" aria-hidden="true" />{{ t(apiErrors.key(e)) }}
+            </p>
+          }
+        </div>
+        <dl>
+          <dt>{{ t('requests.fields.updated') }}</dt>
+          <dd class="date">{{ r.updatedAt | localDate }}</dd>
+        </dl>
+      </aside>
+    </div>
+  } @else {
+    <div class="skeleton-tag" aria-busy="true">
+      <span class="visually-hidden">{{ t('common.loading') }}</span>
+    </div>
+  }
+</ng-container>

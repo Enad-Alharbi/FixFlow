@@ -1,0 +1,94 @@
+@use 'styles/breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.pair {
+  display: grid;
+  align-items: start; // only Place has a hint: don't stretch Category to match
+  gap: var(--space-5);
+
+  @include bp.from(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.priorities {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    font-weight: var(--fw-semibold);
+  }
+}
+
+// Four boxes with the priority colour on their start edge, like the priority field on the tag.
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+
+  @include bp.from(sm) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--space-10);
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-inline-start: var(--space-1) solid var(--marker);
+  background: var(--color-surface);
+  cursor: pointer;
+
+  &:has(input:checked) {
+    border-color: var(--color-text);
+    border-inline-start-color: var(--marker);
+    font-weight: var(--fw-semibold);
+  }
+
+  &:has(input:focus-visible) {
+    outline: var(--focus-ring-width) solid var(--color-accent);
+    outline-offset: var(--focus-ring-width);
+  }
+
+  input {
+    accent-color: var(--color-text);
+  }
+}
+
+.choice[data-priority='low'] {
+  --marker: var(--priority-low);
+}
+
+.choice[data-priority='medium'] {
+  --marker: var(--priority-medium);
+}
+
+.choice[data-priority='high'] {
+  --marker: var(--priority-high);
+}
+
+.choice[data-priority='critical'] {
+  --marker: var(--priority-critical);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}

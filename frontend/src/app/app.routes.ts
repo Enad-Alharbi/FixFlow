@@ -95,6 +95,13 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/requests/request-create').then((m) => m.RequestCreate),
           },
+          {
+            // The API answers 404 for a request the caller may not see (requirements §4).
+            path: ':id',
+            title: 'titles.request',
+            loadComponent: () =>
+              import('./features/requests/request-detail').then((m) => m.RequestDetail),
+          },
         ],
       },
       // Supervisor reference data (Phase 6).

@@ -63,7 +63,8 @@
     "categories": "Categories",
     "locations": "Locations",
     "requests": "Requests",
-    "newRequest": "Report a problem"
+    "newRequest": "Report a problem",
+    "request": "Request"
   },
   "passwordRules": {
     "length": "{{min}}–{{max}} characters",
@@ -351,7 +352,9 @@
       "place": "Place",
       "requester": "Reported by",
       "reported": "Reported",
-      "suggestedPriority": "Suggested priority"
+      "suggestedPriority": "Suggested priority",
+      "priority": "Priority",
+      "updated": "Last updated"
     },
     "form": {
       "title": "Report a problem",
@@ -364,7 +367,27 @@
       "priorityHint": "How urgent it seems to you. Your supervisor sets the final priority.",
       "noCategories": "There are no categories to choose from yet. Ask your supervisor to add them.",
       "noCategoriesSupervisor": "Add at least one category first:",
-      "submit": "Submit request"
-    }
+      "submit": "Submit request",
+      "finalPriorityHint": "The suggestion stands until you set one.",
+      "priorityNotSet": "Not set (use the suggestion)"
+    },
+    "saved": "Changes saved.",
+    "cancelled": "{{number}} cancelled.",
+    "rail": "Request progress",
+    "editTitle": "Change this request",
+    "edit": "Edit request",
+    "triage": "Set priority, category or place",
+    "cancelRequest": "Cancel request",
+    "cancelConfirm": {
+      "title": "Cancel {{number}}?",
+      "message": "Nobody will work on it, and it can't be reopened. Report it again if the problem comes back."
+    },
+    "next": {
+      "label": "What you can do",
+      "nothing": "Nothing to do here right now.",
+      "owner": "You can still change or cancel this request until a supervisor starts on it.",
+      "triage": "Set the final priority, or correct the category or place."
+    },
+    "keepRequest": "Keep request"
   }
 }

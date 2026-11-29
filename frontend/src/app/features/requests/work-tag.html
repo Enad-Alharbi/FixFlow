@@ -7,13 +7,20 @@
         ><bdi>{{ number() }}</bdi></span
       >
     </div>
-    <h2 class="title" [id]="titleId">
-      @if (link(); as href) {
-        <a [routerLink]="href" dir="auto">{{ request().title }}</a>
-      } @else {
+    <!-- The page's own heading on the details page, one of many in the list. -->
+    @if (page()) {
+      <h1 class="title" [id]="titleId">
         <bdi>{{ request().title }}</bdi>
-      }
-    </h2>
+      </h1>
+    } @else {
+      <h2 class="title" [id]="titleId">
+        @if (link(); as href) {
+          <a [routerLink]="href" dir="auto">{{ request().title }}</a>
+        } @else {
+          <bdi>{{ request().title }}</bdi>
+        }
+      </h2>
+    }
     <p class="place">
       <tabler-icon [icon]="icons.place" aria-hidden="true" />
       @for (part of request().locationPath; track $index; let last = $last) {
@@ -50,5 +57,19 @@
         <span class="value date">{{ request().createdAt | localDate: 'date' }}</span>
       </div>
     </div>
+    <!-- Where the request is in its lifecycle. Rejected and Cancelled leave the path, so they have no rail. -->
+    @if (page() && step() >= 0) {
+      <ol class="rail" [attr.aria-label]="t('requests.rail')" [attr.data-status]="status()">
+        @for (s of railSteps; track s; let i = $index) {
+          <li
+            [class.done]="i < step()"
+            [class.now]="i === step()"
+            [attr.aria-current]="i === step() ? 'step' : null"
+          >
+            {{ t('status.' + s) }}
+          </li>
+        }
+      </ol>
+    }
   </article>
 </div>

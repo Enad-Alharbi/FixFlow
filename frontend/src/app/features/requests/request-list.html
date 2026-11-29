@@ -53,7 +53,13 @@
         }
       } @else {
         @for (request of requests.value()?.items; track request.id) {
-          <li><app-work-tag [request]="request" [showRequester]="isSupervisor()" /></li>
+          <li>
+            <app-work-tag
+              [request]="request"
+              [link]="'/requests/' + request.id"
+              [showRequester]="isSupervisor()"
+            />
+          </li>
         }
       }
     </ul>

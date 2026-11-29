@@ -54,6 +54,8 @@ export interface ConfirmData {
   confirm: string;
   /** Destructive or disruptive actions get the danger style on the confirm button. */
   danger?: boolean;
+  /** The "no" button; default "Cancel". Set it when the action itself is a cancel ("Keep request"). */
+  dismiss?: string;
 }
 
 /** "Are you sure?" with the consequence spelled out. Texts arrive already translated. */
@@ -64,7 +66,9 @@ export interface ConfirmData {
     <app-dialog [title]="data.title" *transloco="let t">
       <p>{{ data.message }}</p>
       <div dialogActions>
-        <button appButton type="button" (click)="ref.close(false)">{{ t('common.cancel') }}</button>
+        <button appButton type="button" (click)="ref.close(false)">
+          {{ data.dismiss ?? t('common.cancel') }}
+        </button>
         <button
           appButton
           type="button"
