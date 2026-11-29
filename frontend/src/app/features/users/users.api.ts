@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../../../environments/environment';
-import { TenantRole } from '../../users/user-fields/user-fields';
-import { NewUser, TENANTS_URL } from '../tenants/tenants.api';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/auth/auth.service';
+import { TenantRole } from './user-fields/user-fields';
+import { NewUser, TENANTS_URL } from '../platform/tenants/tenants.api';
 
 /** Mirrors Features/Users/UserContracts.cs. */
 export interface UserDetails {
@@ -44,39 +45,72 @@ export function accountState(
 
 export const PLATFORM_USERS_URL = `${environment.apiUrl}/api/platform/users`;
 export const tenantUsersUrl = (tenantId: string) => `${TENANTS_URL}/${tenantId}/users`;
-export const userUrl = (tenantId: string, id: string) => `${tenantUsersUrl(tenantId)}/${id}`;
+/** A Supervisor's own tenant: the API takes the tenant from the token, never from the URL (D20). */
+export const OWN_TENANT_USERS_URL = `${environment.apiUrl}/api/users`;
 
 type UserAction = 'deactivate' | 'reactivate' | 'unlock' | 'restore';
 
-/** Writes. Every call names the tenant: the API answers 404 for a user of any other tenant. */
+/**
+ * The same screens serve both planes. The Platform Admin names the tenant in every URL (the API answers 404 for a
+ * user of any other tenant); a Supervisor's calls go to api/users and the tenant argument is ignored.
+ */
 @Injectable({ providedIn: 'root' })
 export class UsersApi {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
 
-  create(tenantId: string, user: NewUser): Promise<UserDetails> {
-    return firstValueFrom(this.http.post<UserDetails>(tenantUsersUrl(tenantId), user));
+  /** null tenant (Platform Admin only): every tenant's users. */
+  collectionUrl(tenantId: string | undefined | null): string {
+    if (!this.auth.isPlatformAdmin()) return OWN_TENANT_USERS_URL;
+    return tenantId ? tenantUsersUrl(tenantId) : PLATFORM_USERS_URL;
   }
 
-  update(tenantId: string, id: string, profile: UserProfile): Promise<UserDetails> {
-    return firstValueFrom(this.http.put<UserDetails>(userUrl(tenantId, id), profile));
+  itemUrl(tenantId: string | undefined, id: string): string {
+    return `${this.collectionUrl(tenantId)}/${id}`;
   }
 
-  changeRole(tenantId: string, id: string, role: TenantRole): Promise<UserDetails> {
-    return firstValueFrom(this.http.post<UserDetails>(`${userUrl(tenantId, id)}/role`, { role }));
+  /** The user's page in the current plane. */
+  link(tenantId: string, id: string): string[] {
+    return this.auth.isPlatformAdmin()
+      ? ['/platform/tenants', tenantId, 'users', id]
+      : ['/users', id];
   }
 
-  setPassword(tenantId: string, id: string, password: string): Promise<UserDetails> {
+  create(tenantId: string | undefined, user: NewUser): Promise<UserDetails> {
+    return firstValueFrom(this.http.post<UserDetails>(this.collectionUrl(tenantId), user));
+  }
+
+  update(tenantId: string | undefined, id: string, profile: UserProfile): Promise<UserDetails> {
+    return firstValueFrom(this.http.put<UserDetails>(this.itemUrl(tenantId, id), profile));
+  }
+
+  changeRole(tenantId: string | undefined, id: string, role: TenantRole): Promise<UserDetails> {
     return firstValueFrom(
-      this.http.post<UserDetails>(`${userUrl(tenantId, id)}/password`, { password }),
+      this.http.post<UserDetails>(`${this.itemUrl(tenantId, id)}/role`, { role }),
     );
   }
 
-  act(tenantId: string, id: string, action: UserAction): Promise<UserDetails> {
-    return firstValueFrom(this.http.post<UserDetails>(`${userUrl(tenantId, id)}/${action}`, null));
+  setPassword(tenantId: string | undefined, id: string, password: string): Promise<UserDetails> {
+    return firstValueFrom(
+      this.http.post<UserDetails>(`${this.itemUrl(tenantId, id)}/password`, { password }),
+    );
+  }
+
+  act(tenantId: string | undefined, id: string, action: UserAction): Promise<UserDetails> {
+    return firstValueFrom(
+      this.http.post<UserDetails>(`${this.itemUrl(tenantId, id)}/${action}`, null),
+    );
+  }
+
+  /** Permanent delete, Platform Admin only (ADR 0006): the admin types the username to confirm. */
+  erase(tenantId: string, id: string, confirmUserName: string): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>(`${this.itemUrl(tenantId, id)}/erase`, { confirmUserName }),
+    );
   }
 
   /** Soft delete. */
-  delete(tenantId: string, id: string): Promise<UserDetails> {
-    return firstValueFrom(this.http.delete<UserDetails>(userUrl(tenantId, id)));
+  delete(tenantId: string | undefined, id: string): Promise<UserDetails> {
+    return firstValueFrom(this.http.delete<UserDetails>(this.itemUrl(tenantId, id)));
   }
 }

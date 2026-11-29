@@ -108,7 +108,7 @@ public class SupervisorUsersTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task A_Supervisor_cannot_deactivate_or_delete_themselves()
+    public async Task A_Supervisor_cannot_deactivate_delete_or_reset_the_password_of_themselves()
     {
         var tenant = await TestData.CreateTenantAsync(factory.Services);
         var me = await TestData.CreateUserAsync(factory.Services, tenant.Id, UserRole.Supervisor);
@@ -117,6 +117,7 @@ public class SupervisorUsersTests(ApiFactory factory)
 
         Assert.Equal("user.self", await CodeAsync(await client.PostAsync($"/api/users/{me.Id}/deactivate", null)));
         Assert.Equal("user.self", await CodeAsync(await client.DeleteAsync($"/api/users/{me.Id}")));
+        Assert.Equal("user.self", await CodeAsync(await client.PostAsJsonAsync($"/api/users/{me.Id}/password", new { password = "Taken#Over9" })));
         var stored = await LoadAsync(me.Id);
         Assert.True(stored.IsActive && !stored.IsDeleted);
     }
@@ -149,7 +150,11 @@ public class SupervisorUsersTests(ApiFactory factory)
                 firstClient.PostAsJsonAsync($"/api/users/{second.Id}/role", new { role = "Technician" }),
                 secondClient.PostAsJsonAsync($"/api/users/{first.Id}/role", new { role = "Technician" }));
 
-            Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], results.Select(r => r.StatusCode).Order());
+            // The loser gets 409 (last Supervisor) or, if the winner committed before the loser's request was even
+            // authenticated, 401: the access check (D17) sees that the loser is no longer a Supervisor.
+            var codes = results.Select(r => r.StatusCode).Order().ToArray();
+            Assert.True(codes is [HttpStatusCode.OK, HttpStatusCode.Unauthorized or HttpStatusCode.Conflict],
+                string.Join(", ", codes));
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<FixFlowDbContext>();
             Assert.Equal(1, await db.Users.CountAsync(u => u.TenantId == tenant.Id && u.Role == UserRole.Supervisor && u.IsActive));

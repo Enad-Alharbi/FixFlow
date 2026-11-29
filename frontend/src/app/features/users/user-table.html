@@ -1,11 +1,11 @@
 <ng-container *transloco="let t">
   <div class="filters" role="search">
-    <app-field [label]="t('platform.users.search')">
+    <app-field [label]="t('users.search')">
       <input appInput type="search" [formControl]="searchBox" autocomplete="off" dir="auto" />
     </app-field>
     <app-field [label]="t('users.fields.role')">
       <select appInput (change)="setRole($any($event.target).value)">
-        <option value="" [selected]="!role()">{{ t('platform.users.allRoles') }}</option>
+        <option value="" [selected]="!role()">{{ t('users.allRoles') }}</option>
         @for (r of roles; track r) {
           <option [value]="r" [selected]="r === role()">{{ t('roles.' + r) }}</option>
         }
@@ -21,15 +21,7 @@
   } @else if (!users.isLoading() && users.value()?.totalCount === 0) {
     <app-empty-state
       [icon]="filtered() ? icons.search : deleted() ? icons.deleted : icons.users"
-      [message]="
-        t(
-          filtered()
-            ? 'platform.users.noMatches'
-            : deleted()
-              ? 'platform.users.noDeleted'
-              : 'platform.users.empty'
-        )
-      "
+      [message]="t(filtered() ? 'users.noMatches' : deleted() ? 'users.noDeleted' : 'users.empty')"
     />
   } @else {
     <div class="table-scroll">
@@ -44,18 +36,18 @@
             </th>
             @if (global()) {
               <th appSortHeader="tenant" [sort]="sort()" (sortChange)="setSort($event)">
-                {{ t('platform.users.tenant') }}
+                {{ t('users.tenant') }}
               </th>
             }
             <th appSortHeader="role" [sort]="sort()" (sortChange)="setSort($event)">
               {{ t('users.fields.role') }}
             </th>
-            <th>{{ t('platform.users.state') }}</th>
+            <th>{{ t('users.state') }}</th>
             @if (deleted()) {
-              <th>{{ t('platform.users.deletedAt') }}</th>
+              <th>{{ t('users.deletedAt') }}</th>
             } @else {
               <th appSortHeader="lastSignInAt" [sort]="sort()" (sortChange)="setSort($event)">
-                {{ t('platform.users.lastSignIn') }}
+                {{ t('users.lastSignIn') }}
               </th>
             }
           </tr>
@@ -73,9 +65,7 @@
             @for (user of users.value()?.items; track user.id) {
               <tr>
                 <td>
-                  <a
-                    class="row-link"
-                    [routerLink]="['/platform/tenants', user.tenantId, 'users', user.id]"
+                  <a class="row-link" [routerLink]="api.link(user.tenantId, user.id)"
                     ><bdi>{{ user.displayName }}</bdi></a
                   >
                 </td>
@@ -95,11 +85,7 @@
                   @if (deleted()) {
                     {{ user.deletedAt | localDate }}
                   } @else {
-                    {{
-                      user.lastSignInAt
-                        ? (user.lastSignInAt | localDate)
-                        : t('platform.users.never')
-                    }}
+                    {{ user.lastSignInAt ? (user.lastSignInAt | localDate) : t('users.never') }}
                   }
                 </td>
               </tr>

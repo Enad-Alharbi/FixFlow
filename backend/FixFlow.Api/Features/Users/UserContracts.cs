@@ -17,6 +17,9 @@ public record ChangeRoleRequest(UserRole? Role);
 /// <summary>A new password set by an admin (no current password needed). Never returned or logged.</summary>
 public record SetPasswordRequest(string? Password);
 
+/// <summary>Permanent delete: the admin types the user's username to confirm (CLAUDE.md §7.4).</summary>
+public record EraseUserRequest(string? ConfirmUserName);
+
 /// <summary>
 /// ?search=ali&amp;role=Technician&amp;deleted=true&amp;tenantId=…&amp;sort=-lastSignInAt&amp;page=1&amp;pageSize=20.
 /// Deleted users are a separate view: deleted=true lists ONLY them, otherwise they are hidden.

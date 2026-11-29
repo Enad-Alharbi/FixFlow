@@ -27,9 +27,9 @@ import { Button } from '../../../shared/ui/button/button';
 import { Confirm, dialogOptions } from '../../../shared/ui/dialog/dialog';
 import { Toasts } from '../../../shared/ui/toast/toast';
 import { TenantSettingsFields, createTenantSettingsForm } from './tenant-settings-fields';
-import { CreateUserData, CreateUserDialog } from '../users/user-dialogs';
-import { UserTable } from '../users/user-table';
-import { UserDetails } from '../users/users.api';
+import { CreateUserData, CreateUserDialog } from '../../users/user-dialogs';
+import { UserTable } from '../../users/user-table';
+import { UserDetails } from '../../users/users.api';
 import { TenantStatusBadge } from './tenant-status-badge';
 import { TENANTS_URL, TenantAction, TenantDetails, TenantStatus, TenantsApi } from './tenants.api';
 
@@ -197,7 +197,7 @@ export class TenantDetail {
 
   /** The shared Create User modal, for this tenant; any tenant role (D1), never the platform role. */
   protected async createUser(): Promise<void> {
-    const title = this.transloco.translate('platform.users.newIn', {
+    const title = this.transloco.translate('users.newIn', {
       tenant: this.tenant.value()?.name,
     });
     const ref = this.dialog.open<UserDetails, CreateUserData>(
@@ -206,7 +206,7 @@ export class TenantDetail {
     );
     const user = await firstValueFrom(ref.closed);
     if (!user) return;
-    this.toasts.show('platform.users.created', { name: user.displayName });
+    this.toasts.show('users.created', { name: user.displayName });
     this.userTable()?.reload();
     this.tenant.update((t) => t && { ...t, userCount: t.userCount + 1 });
   }

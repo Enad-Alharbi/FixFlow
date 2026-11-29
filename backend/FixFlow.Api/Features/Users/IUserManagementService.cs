@@ -36,4 +36,10 @@ public interface IUserManagementService
 
     /// <summary>Platform Admin only: brings a soft-deleted user back as an active user.</summary>
     Task<Result<UserDetails>> RestoreAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Platform Admin only, soft-deleted users only: permanent delete by anonymizing the row (ADR 0006). The caller
+    /// confirms by typing the username. Cannot be undone.
+    /// </summary>
+    Task<Result<bool>> EraseAsync(Guid tenantId, Guid userId, string? confirmUserName, CancellationToken cancellationToken);
 }

@@ -27,7 +27,7 @@ export const platformRoutes: Routes = [
     // The tenant is in the URL: the API answers 404 when this user belongs to another tenant.
     path: 'tenants/:tenantId/users/:id',
     title: 'titles.user',
-    loadComponent: () => import('./users/user-detail').then((m) => m.UserDetail),
+    loadComponent: () => import('../users/user-detail').then((m) => m.UserDetail),
   },
   {
     path: 'users',

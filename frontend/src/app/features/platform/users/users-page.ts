@@ -1,7 +1,7 @@
 import { Component, booleanAttribute, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { UserTable } from './user-table';
+import { UserTable } from '../../users/user-table';
 
 /**
  * Control Panel: users across every tenant, and the Deleted users view (CLAUDE.md §10.1). New users are created
@@ -12,26 +12,26 @@ import { UserTable } from './user-table';
   imports: [RouterLink, RouterLinkActive, TranslocoDirective, UserTable],
   template: `
     <ng-container *transloco="let t">
-      <h1>{{ t('platform.users.title') }}</h1>
-      <nav class="views" [attr.aria-label]="t('platform.users.views')">
+      <h1>{{ t('users.title') }}</h1>
+      <nav class="views" [attr.aria-label]="t('users.views')">
         <a
           routerLink="/platform/users"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
           [routerLinkActiveOptions]="{ exact: true }"
         >
-          {{ t('platform.users.allUsers') }}
+          {{ t('users.allUsers') }}
         </a>
         <a
           routerLink="/platform/users/deleted"
           routerLinkActive="active"
           ariaCurrentWhenActive="page"
         >
-          {{ t('platform.users.deletedUsers') }}
+          {{ t('users.deletedUsers') }}
         </a>
       </nav>
       @if (deleted()) {
-        <p class="note">{{ t('platform.users.deletedNote') }}</p>
+        <p class="note">{{ t('users.deletedNote') }}</p>
       }
       <app-user-table [deleted]="deleted()" />
     </ng-container>

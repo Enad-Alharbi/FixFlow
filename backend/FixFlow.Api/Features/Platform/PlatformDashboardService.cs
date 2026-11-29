@@ -38,7 +38,7 @@ public class PlatformDashboardService(FixFlowDbContext db, TimeProvider time) : 
             await tenantUsers.CountAsync(u => u.IsActive && !u.IsDeleted, cancellationToken),
             await tenantUsers.CountAsync(u => !u.IsActive && !u.IsDeleted, cancellationToken),
             await tenantUsers.CountAsync(u => u.LockoutEnd > now && !u.IsDeleted, cancellationToken),
-            await tenantUsers.CountAsync(u => u.IsDeleted, cancellationToken));
+            await tenantUsers.CountAsync(u => u.IsDeleted && u.ErasedAt == null, cancellationToken));
 
         // Audit entries have no foreign keys (they outlive what they describe), so names are looked up, not joined.
         var recent = await db.PlatformAuditEntries.AsNoTracking()
@@ -46,12 +46,13 @@ public class PlatformDashboardService(FixFlowDbContext db, TimeProvider time) : 
             .Take(RecentActivityCount)
             .Select(e => new RecentActivityItem(
                 e.Id, e.At, e.Action,
-                db.Users.Where(u => u.Id == e.ActorId).Select(u => u.DisplayName).FirstOrDefault(),
+                // An erased user (ADR 0006) has no name to show: null lets the screen say "removed" in its language.
+                db.Users.Where(u => u.Id == e.ActorId && u.ErasedAt == null).Select(u => u.DisplayName).FirstOrDefault(),
                 e.TenantId,
                 db.Tenants.Where(t => t.Id == e.TenantId).Select(t => t.Name).FirstOrDefault(),
                 e.TargetType, e.TargetId,
                 e.TargetType == "User"
-                    ? db.Users.Where(u => u.Id == e.TargetId).Select(u => u.DisplayName).FirstOrDefault()
+                    ? db.Users.Where(u => u.Id == e.TargetId && u.ErasedAt == null).Select(u => u.DisplayName).FirstOrDefault()
                     : db.Tenants.Where(t => t.Id == e.TargetId).Select(t => t.Name).FirstOrDefault()))
             .ToListAsync(cancellationToken);
 

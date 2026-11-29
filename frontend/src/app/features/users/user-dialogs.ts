@@ -1,15 +1,17 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
-import { FormControl } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { isValidPassword } from '../../../core/auth/account-rules';
-import { coded, serverFieldCodes, shownCode } from '../../../core/forms/coded';
-import { ApiErrors } from '../../../core/http/api-error';
-import { Button } from '../../../shared/ui/button/button';
-import { DialogFrame } from '../../../shared/ui/dialog/dialog';
-import { PasswordField } from '../../users/password-field/password-field';
-import { UserFields, createUserForm } from '../../users/user-fields/user-fields';
+import { isValidPassword } from '../../core/auth/account-rules';
+import { coded, serverFieldCodes, shownCode } from '../../core/forms/coded';
+import { ApiErrors } from '../../core/http/api-error';
+import { Button } from '../../shared/ui/button/button';
+import { DialogFrame } from '../../shared/ui/dialog/dialog';
+import { Field, FieldInput } from '../../shared/ui/field/field';
+import { PasswordField } from './password-field/password-field';
+import { UserFields, createUserForm } from './user-fields/user-fields';
 import { UserDetails, UsersApi } from './users.api';
 
 /** Field errors appear under their fields; anything else (409, network) as one message. */
@@ -21,7 +23,8 @@ function alertKey(apiErrors: ApiErrors, error: unknown): string | null {
 }
 
 export interface CreateUserData {
-  tenantId: string;
+  /** Ignored for a Supervisor: their tenant comes from the token. */
+  tenantId: string | undefined;
   title: string;
 }
 
@@ -41,7 +44,7 @@ export interface CreateUserData {
         <div dialogActions>
           <button appButton type="button" (click)="ref.close()">{{ t('common.cancel') }}</button>
           <button appButton variant="primary" type="submit" [loading]="saving()">
-            {{ t('platform.users.create') }}
+            {{ t('users.create') }}
           </button>
         </div>
       </app-dialog>
@@ -80,7 +83,7 @@ export class CreateUserDialog {
 }
 
 export interface SetPasswordData {
-  tenantId: string;
+  tenantId: string | undefined;
   userId: string;
   title: string;
 }
@@ -92,7 +95,7 @@ export interface SetPasswordData {
   template: `
     <form (submit)="submit($event)" novalidate *transloco="let t">
       <app-dialog [title]="data.title">
-        <p class="note">{{ t('platform.users.setPasswordNote') }}</p>
+        <p class="note">{{ t('users.setPasswordNote') }}</p>
         <app-password-field [control]="password" [error]="error() ? t(error()!) : null" />
         <div role="alert">
           @if (alert(); as key) {
@@ -102,7 +105,7 @@ export interface SetPasswordData {
         <div dialogActions>
           <button appButton type="button" (click)="ref.close()">{{ t('common.cancel') }}</button>
           <button appButton variant="primary" type="submit" [loading]="saving()">
-            {{ t('platform.users.setPassword') }}
+            {{ t('users.setPassword') }}
           </button>
         </div>
       </app-dialog>
@@ -150,6 +153,93 @@ export class SetPasswordDialog {
     } catch (error) {
       this.serverCode.set(serverFieldCodes(error)['password']);
       this.alert.set(alertKey(this.apiErrors, error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}
+
+export interface EraseUserData {
+  tenantId: string;
+  userId: string;
+  userName: string;
+  title: string;
+}
+
+/**
+ * Permanent delete (CLAUDE.md §7.4, ADR 0006). The admin types the username: the button stays disabled until it
+ * matches, and the API checks it again. Closes with true once the user is erased.
+ */
+@Component({
+  selector: 'app-erase-user-dialog',
+  imports: [ReactiveFormsModule, TranslocoDirective, DialogFrame, Button, Field, FieldInput],
+  template: `
+    <form (submit)="submit($event)" novalidate *transloco="let t">
+      <app-dialog [title]="data.title">
+        <p class="note">{{ t('users.erase.message') }}</p>
+        <app-field
+          [label]="t('users.erase.confirmLabel', { userName: data.userName })"
+          [error]="error() ? t(error()!) : null"
+        >
+          <input appInput [formControl]="typed" autocomplete="off" spellcheck="false" dir="ltr" />
+        </app-field>
+        <div role="alert">
+          @if (alert(); as key) {
+            <p class="alert">{{ t(key) }}</p>
+          }
+        </div>
+        <div dialogActions>
+          <button appButton type="button" (click)="ref.close()">{{ t('common.cancel') }}</button>
+          <button
+            appButton
+            variant="danger"
+            type="submit"
+            [disabled]="!matches()"
+            [loading]="saving()"
+          >
+            {{ t('users.erase.button') }}
+          </button>
+        </div>
+      </app-dialog>
+    </form>
+  `,
+  styles: `
+    .note {
+      margin: 0;
+      color: var(--color-text-muted);
+    }
+  `,
+})
+export class EraseUserDialog {
+  private readonly api = inject(UsersApi);
+  private readonly apiErrors = inject(ApiErrors);
+  protected readonly data = inject<EraseUserData>(DIALOG_DATA);
+  protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
+
+  protected readonly typed = new FormControl('', { nonNullable: true });
+  private readonly value = toSignal(this.typed.valueChanges, { initialValue: '' });
+  // Case-insensitive, like the API (usernames are compared case-insensitively everywhere).
+  protected readonly matches = computed(
+    () => this.value().trim().toLowerCase() === this.data.userName.toLowerCase(),
+  );
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly alert = signal<string | null>(null);
+
+  protected async submit(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!this.matches() || this.saving()) return;
+    this.error.set(null);
+    this.alert.set(null);
+    this.saving.set(true);
+    try {
+      const { tenantId, userId } = this.data;
+      await this.api.erase(tenantId, userId, this.typed.value.trim());
+      this.ref.close(true);
+    } catch (error) {
+      const code = serverFieldCodes(error)['confirmUserName'];
+      this.error.set(code ? this.apiErrors.codeKey(code) : null);
+      this.alert.set(code ? null : alertKey(this.apiErrors, error));
     } finally {
       this.saving.set(false);
     }

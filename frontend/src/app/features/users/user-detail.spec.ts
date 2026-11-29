@@ -1,12 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { provideTestTranslations } from '../../../core/i18n/testing';
-import { Confirm } from '../../../shared/ui/dialog/dialog';
+import { Router, provideRouter } from '@angular/router';
+import { AuthService, CurrentUser } from '../../core/auth/auth.service';
+import { provideTestTranslations } from '../../core/i18n/testing';
+import { Confirm } from '../../shared/ui/dialog/dialog';
 import { UserDetail } from './user-detail';
-import { UserDetails, accountState, userUrl } from './users.api';
-import { TENANTS_URL } from '../tenants/tenants.api';
+import { OWN_TENANT_USERS_URL, UserDetails, accountState, tenantUsersUrl } from './users.api';
+import { TENANTS_URL } from '../platform/tenants/tenants.api';
 
 const base: UserDetails = {
   id: 'u1',
@@ -36,8 +38,17 @@ describe('accountState', () => {
   });
 });
 
+const admin = { id: 'admin', role: 'PlatformAdmin', tenant: null } as unknown as CurrentUser;
+const supervisor = {
+  id: 'u1',
+  role: 'Supervisor',
+  tenant: { id: 't1', name: 'Acme' },
+} as unknown as CurrentUser;
+
 describe('UserDetail', () => {
-  async function render(user: UserDetails) {
+  /** `as` picks the plane: the admin's Control Panel URLs, or a Supervisor's api/users. */
+  async function render(user: UserDetails, as: CurrentUser = admin) {
+    const isAdmin = as.role === 'PlatformAdmin';
     TestBed.configureTestingModule({
       imports: [UserDetail],
       providers: [
@@ -46,20 +57,22 @@ describe('UserDetail', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Confirm, useValue: { ask: () => Promise.resolve(true) } },
+        { provide: AuthService, useValue: { user: signal(as), isPlatformAdmin: signal(isAdmin) } },
       ],
     });
     const fixture = TestBed.createComponent(UserDetail);
-    fixture.componentRef.setInput('tenantId', 't1');
+    if (isAdmin) fixture.componentRef.setInput('tenantId', 't1');
     fixture.componentRef.setInput('id', 'u1');
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne(userUrl('t1', 'u1')).flush(user);
-    http.expectOne(`${TENANTS_URL}/t1`).flush({ id: 't1', name: 'Acme' });
+    const url = `${isAdmin ? tenantUsersUrl('t1') : OWN_TENANT_USERS_URL}/u1`;
+    http.expectOne(url).flush(user);
+    if (isAdmin) http.expectOne(`${TENANTS_URL}/t1`).flush({ id: 't1', name: 'Acme' });
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     const button = (label: string) =>
       [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
-    return { fixture, el, http, button };
+    return { fixture, el, http, url, button };
   }
 
   it('offers only Restore for a deleted user and keeps the profile read-only', async () => {
@@ -70,18 +83,19 @@ describe('UserDetail', () => {
     });
 
     expect(button('Restore')).toBeDefined();
+    expect(button('Delete permanently')).toBeDefined();
     expect(button('Deactivate')).toBeUndefined();
     expect(button('Delete')).toBeUndefined();
     expect([...el.querySelectorAll('input')].every((i) => i.disabled)).toBe(true);
   });
 
   it("shows the API's last-supervisor refusal and leaves the user as they were", async () => {
-    const { fixture, el, http, button } = await render(base);
+    const { fixture, el, http, url, button } = await render(base);
 
     button('Deactivate')!.click();
     await fixture.whenStable();
     http
-      .expectOne(`${userUrl('t1', 'u1')}/deactivate`)
+      .expectOne(`${url}/deactivate`)
       .flush({ code: 'user.last_supervisor' }, { status: 409, statusText: 'Conflict' });
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -90,5 +104,24 @@ describe('UserDetail', () => {
       );
     });
     expect(el.textContent).toContain('Active');
+  });
+
+  it("on a Supervisor's own page uses api/users and offers no deactivate, delete or password reset", async () => {
+    const { http, button } = await render(base, supervisor);
+
+    expect(button('Set new password')).toBeUndefined();
+    expect(button('Deactivate')).toBeUndefined();
+    expect(button('Delete')).toBeUndefined();
+    http.verify(); // no Control Panel request (the tenant is not fetched)
+  });
+
+  it('sends a Supervisor back to the list after deleting someone', async () => {
+    const { fixture, http, url, button } = await render({ ...base, id: 'u2' }, supervisor);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    button('Delete')!.click();
+    await fixture.whenStable();
+    http.expectOne(url).flush({ ...base, id: 'u2', isDeleted: true });
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/users'));
   });
 });

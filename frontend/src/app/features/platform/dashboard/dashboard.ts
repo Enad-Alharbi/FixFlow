@@ -49,6 +49,9 @@ const KNOWN_ACTIONS = new Set([
   'user.unlocked',
   'user.deleted',
   'user.restored',
+  'user.erased',
+  'user.profile_updated',
+  'user.password_changed',
 ]);
 
 /**

@@ -31,7 +31,7 @@ public class UserManagementService(
 
         // Tenant users only; deleted users are their own view (CLAUDE.md §7.4), never mixed into the normal list.
         var deleted = query.Deleted && !DeletedHidden;
-        var list = db.Users.AsNoTracking().Where(u => u.TenantId != null && u.IsDeleted == deleted);
+        var list = db.Users.AsNoTracking().Where(u => u.TenantId != null && u.IsDeleted == deleted && u.ErasedAt == null);
         if ((tenantId ?? query.TenantId) is { } id) // the route's tenant wins over the query string's
             list = list.Where(u => u.TenantId == id);
         if (query.Role is { Length: > 0 } roles)
@@ -145,6 +145,10 @@ public class UserManagementService(
         ChangeAsync(tenantId, userId, "user.password_set", endSessions: true, alwaysAudit: true, cancellationToken: cancellationToken,
             change: async user =>
             {
+                // Your own password is changed with the current one (api/auth/password), never reset: a stolen
+                // session must not be enough to take over the account.
+                if (user.Id == audit.ActorId)
+                    return ServiceError.Conflict("user.self");
                 if (string.IsNullOrEmpty(password))
                     return new FieldErrors().Add("password", "user.password_too_weak").ToError();
                 var failures = new List<IdentityError>();
@@ -191,6 +195,54 @@ public class UserManagementService(
                 user.IsActive = true; // "back as an active user" (CLAUDE.md §7.4)
                 return Task.FromResult<ServiceError?>(null);
             });
+
+    public async Task<Result<bool>> EraseAsync(Guid tenantId, Guid userId, string? confirmUserName, CancellationToken cancellationToken)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync<Result<bool>>(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            var user = await FindAsync(tenantId, userId, cancellationToken);
+            if (user is null) return ServiceError.NotFound();
+            if (!user.IsDeleted) return ServiceError.Conflict("user.not_deleted"); // soft delete first, always
+            if (!string.Equals(confirmUserName?.Trim(), user.UserName, StringComparison.OrdinalIgnoreCase))
+                return new FieldErrors().Add("confirmUserName", "user.confirmation_mismatch").ToError();
+
+            // Anonymize in place (ADR 0006). The placeholder username is unique and can never be typed at sign-in
+            // (it breaks the username rules); email and phone go, which frees the email for someone else.
+            user.UserName = $"deleted-{user.Id:N}";
+            user.NormalizedUserName = user.UserName.ToUpperInvariant();
+            user.Email = null;
+            user.NormalizedEmail = null;
+            user.EmailConfirmed = false;
+            user.PhoneNumber = null;
+            user.PhoneNumberConfirmed = false;
+            user.DisplayName = "Deleted user"; // never shown as-is: screens localize erased users
+            user.PasswordHash = null;
+            user.SecurityStamp = Guid.NewGuid().ToString();
+            user.ConcurrencyStamp = Guid.NewGuid().ToString();
+            user.PreferredLanguage = null;
+            user.LastSignInAt = null;
+            user.LockoutEnd = null;
+            user.AccessFailedCount = 0;
+            user.IsActive = false;
+            user.ErasedAt = time.GetUtcNow();
+
+            // The user's own audit entries held their name, email and phone in before/after values: removed. The
+            // entries themselves stay (who did what, when). The new entry records the erasure without personal data.
+            await db.PlatformAuditEntries.Where(e => e.TargetType == "User" && e.TargetId == user.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(e => e.Changes, (string?)null), cancellationToken);
+            await db.RefreshTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
+            audit.Record("user.erased", "User", user.Id, tenantId);
+            await db.SaveChangesAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+            access.Forget(user.Id);
+            return true;
+        });
+    }
 
     /// <summary>
     /// The shape every user action shares: find within the tenant, refuse on a deleted (or, for restore, a
@@ -249,7 +301,8 @@ public class UserManagementService(
     // Users are outside the global tenant filter (ADR 0002), so the tenant condition is added here, every time.
     private Task<ApplicationUser?> FindAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken) =>
         db.Users.SingleOrDefaultAsync(
-            u => u.Id == userId && u.TenantId == tenantId && !(DeletedHidden && u.IsDeleted), cancellationToken);
+            u => u.Id == userId && u.TenantId == tenantId && u.ErasedAt == null && !(DeletedHidden && u.IsDeleted),
+            cancellationToken);
 
     private static IQueryable<ApplicationUser> Sort(IQueryable<ApplicationUser> list, string? sort)
     {

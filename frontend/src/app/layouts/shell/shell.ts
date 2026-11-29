@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, inject, input, viewChild } from '@angu
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { IconLogout, TablerIconComponent } from '@tabler/icons-angular';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, UserRole } from '../../core/auth/auth.service';
 import { LanguageSwitcher } from '../../core/i18n/language-switcher';
 import { Toaster } from '../../shared/ui/toast/toast';
 
@@ -13,6 +13,8 @@ interface NavItem {
   labelKey: string;
   /** Active only on exactly this URL (a home link would otherwise be active everywhere). */
   exact?: boolean;
+  /** Shown only to this role (the route has the matching roleGuard). */
+  role?: UserRole;
 }
 
 /**
@@ -22,6 +24,7 @@ interface NavItem {
 const NAV: Record<Plane, NavItem[]> = {
   tenant: [
     { path: '/', labelKey: 'nav.systemStatus', exact: true },
+    { path: '/users', labelKey: 'nav.users', role: 'Supervisor' },
     // Development builds only (same switch as the route in app.routes.ts).
     ...(typeof ngDevMode === 'undefined' || ngDevMode
       ? [{ path: '/dev/style-guide', labelKey: 'nav.styleGuide' }]
@@ -61,7 +64,9 @@ export class Shell {
   protected readonly signOutIcon = IconLogout;
 
   readonly plane = input<Plane>('tenant');
-  protected readonly nav = computed(() => NAV[this.plane()]);
+  protected readonly nav = computed(() =>
+    NAV[this.plane()].filter((item) => !item.role || item.role === this.auth.user()?.role),
+  );
   protected readonly home = computed(() => (this.plane() === 'platform' ? '/platform' : '/'));
 
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');

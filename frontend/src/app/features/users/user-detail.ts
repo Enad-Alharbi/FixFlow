@@ -3,34 +3,31 @@ import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { IconAlertTriangle, IconArrowLeft, TablerIconComponent } from '@tabler/icons-angular';
 import { firstValueFrom } from 'rxjs';
-import { serverFieldCodes } from '../../../core/forms/coded';
-import { ApiErrors } from '../../../core/http/api-error';
-import { LocalDatePipe } from '../../../core/i18n/local-date.pipe';
-import { Button } from '../../../shared/ui/button/button';
-import { Confirm, dialogOptions } from '../../../shared/ui/dialog/dialog';
-import { Field, FieldInput } from '../../../shared/ui/field/field';
-import { Toasts } from '../../../shared/ui/toast/toast';
-import {
-  TENANT_ROLES,
-  TenantRole,
-  UserFields,
-  createUserForm,
-} from '../../users/user-fields/user-fields';
-import { TENANTS_URL, TenantDetails } from '../tenants/tenants.api';
+import { AuthService } from '../../core/auth/auth.service';
+import { serverFieldCodes } from '../../core/forms/coded';
+import { ApiErrors } from '../../core/http/api-error';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
+import { Button } from '../../shared/ui/button/button';
+import { Confirm, dialogOptions } from '../../shared/ui/dialog/dialog';
+import { Field, FieldInput } from '../../shared/ui/field/field';
+import { Toasts } from '../../shared/ui/toast/toast';
+import { TENANT_ROLES, TenantRole, UserFields, createUserForm } from './user-fields/user-fields';
+import { TENANTS_URL, TenantDetails } from '../platform/tenants/tenants.api';
 import { AccountStateBadge } from './account-state-badge';
-import { SetPasswordData, SetPasswordDialog } from './user-dialogs';
-import { UserDetails, UsersApi, accountState, userUrl } from './users.api';
+import { EraseUserData, EraseUserDialog, SetPasswordData, SetPasswordDialog } from './user-dialogs';
+import { UserDetails, UsersApi, accountState } from './users.api';
 
 type AccountAction = 'deactivate' | 'reactivate' | 'unlock' | 'delete' | 'restore';
 
 /**
- * One tenant user in the Control Panel: profile, role, and account actions (CLAUDE.md §7.4, §10.1).
- * A deleted user can only be restored. The API enforces every rule (last Supervisor, D18) and this page shows
- * its answer.
+ * One tenant user: profile, role, and account actions (CLAUDE.md §7.4, §10.1). Serves both planes: the Platform
+ * Admin (/platform/tenants/:tenantId/users/:id) and a Supervisor (/users/:id, own tenant only). A deleted user is
+ * only ever seen by the admin and can be restored or permanently deleted. Nobody is offered deactivating, deleting or
+ * resetting the password of themselves. The API enforces every rule (last Supervisor D18, self D20) and this page shows its answer.
  */
 @Component({
   selector: 'app-user-detail',
@@ -55,16 +52,28 @@ export class UserDetail {
   private readonly dialog = inject(Dialog);
   private readonly toasts = inject(Toasts);
   private readonly transloco = inject(TranslocoService);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   protected readonly apiErrors = inject(ApiErrors);
+  protected readonly admin = this.auth.isPlatformAdmin;
 
-  // Route parameters.
-  readonly tenantId = input.required<string>();
+  // Route parameters. A Supervisor's route has no tenantId: their tenant comes from the token.
+  readonly tenantId = input<string>();
   readonly id = input.required<string>();
 
-  protected readonly user = httpResource<UserDetails>(() => userUrl(this.tenantId(), this.id()));
-  protected readonly tenant = httpResource<TenantDetails>(
-    () => `${TENANTS_URL}/${this.tenantId()}`,
+  protected readonly user = httpResource<UserDetails>(() =>
+    this.api.itemUrl(this.tenantId(), this.id()),
   );
+  protected readonly tenant = httpResource<TenantDetails>(() =>
+    this.admin() ? `${TENANTS_URL}/${this.tenantId()}` : undefined,
+  );
+  protected readonly tenantName = computed(() =>
+    this.admin() ? this.tenant.value()?.name : this.auth.user()?.tenant?.name,
+  );
+  protected readonly back = computed(() =>
+    this.admin() ? ['/platform/tenants', this.tenantId()] : ['/users'],
+  );
+  protected readonly isSelf = computed(() => this.user.value()?.id === this.auth.user()?.id);
   protected readonly state = computed(() =>
     this.user.hasValue() ? accountState(this.user.value()) : null,
   );
@@ -123,29 +132,29 @@ export class UserDetail {
     await this.run(
       'save',
       () => this.api.update(this.tenantId(), this.id(), { displayName, userName, email, phone }),
-      'platform.users.saved',
+      'users.saved',
     );
   }
 
   protected async changeRole(): Promise<void> {
     const role = this.role.value;
     const ok = await this.confirm.ask({
-      title: this.transloco.translate('platform.users.roleConfirm.title', {
+      title: this.transloco.translate('users.roleConfirm.title', {
         role: this.transloco.translate(`roles.${role}`),
       }),
-      message: this.transloco.translate('platform.users.roleConfirm.message'),
-      confirm: this.transloco.translate('platform.users.changeRole'),
+      message: this.transloco.translate('users.roleConfirm.message'),
+      confirm: this.transloco.translate('users.changeRole'),
     });
     if (ok)
       await this.run(
         'role',
         () => this.api.changeRole(this.tenantId(), this.id(), role),
-        'platform.users.roleChanged',
+        'users.roleChanged',
       );
   }
 
   protected async setPassword(): Promise<void> {
-    const title = this.transloco.translate('platform.users.setPasswordFor', {
+    const title = this.transloco.translate('users.setPasswordFor', {
       name: this.user.value()?.displayName,
     });
     const ref = this.dialog.open<UserDetails, SetPasswordData>(
@@ -155,7 +164,7 @@ export class UserDetail {
     const updated = await firstValueFrom(ref.closed);
     if (!updated) return;
     this.user.set(updated);
-    this.toasts.show('platform.users.passwordSet');
+    this.toasts.show('users.passwordSet');
   }
 
   /** Deactivate and delete are confirmed first; the rest are easy to undo. */
@@ -163,9 +172,12 @@ export class UserDetail {
     const name = this.user.value()?.displayName;
     if (action === 'deactivate' || action === 'delete') {
       const ok = await this.confirm.ask({
-        title: this.transloco.translate(`platform.users.actions.${action}.title`, { name }),
-        message: this.transloco.translate(`platform.users.actions.${action}.message`),
-        confirm: this.transloco.translate(`platform.users.actions.${action}.button`),
+        title: this.transloco.translate(`users.actions.${action}.title`, { name }),
+        // Only the admin can restore, so a Supervisor is told who to ask instead.
+        message: this.transloco.translate(
+          `users.actions.${action}.${action === 'delete' && !this.admin() ? 'messageTenant' : 'message'}`,
+        ),
+        confirm: this.transloco.translate(`users.actions.${action}.button`),
         danger: true,
       });
       if (!ok) return;
@@ -174,7 +186,27 @@ export class UserDetail {
       action === 'delete'
         ? () => this.api.delete(this.tenantId(), this.id())
         : () => this.api.act(this.tenantId(), this.id(), action);
-    await this.run(action, call, `platform.users.actions.${action}.done`, { name });
+    const done = await this.run(action, call, `users.actions.${action}.done`, { name });
+    // A Supervisor never sees deleted users, so the page they were on is gone for them.
+    if (done && action === 'delete' && !this.admin()) await this.router.navigateByUrl('/users');
+  }
+
+  protected async erase(): Promise<void> {
+    const current = this.user.value();
+    if (!current) return;
+    const title = this.transloco.translate('users.erase.title', { name: current.displayName });
+    const ref = this.dialog.open<boolean, EraseUserData>(
+      EraseUserDialog,
+      dialogOptions(title, {
+        tenantId: current.tenantId,
+        userId: current.id,
+        userName: current.userName,
+        title,
+      }),
+    );
+    if (!(await firstValueFrom(ref.closed))) return;
+    this.toasts.show('users.erase.done');
+    await this.router.navigateByUrl('/platform/users/deleted'); // this page no longer exists
   }
 
   /** One request at a time; on success show the API's copy of the user, on failure its error. */
@@ -183,16 +215,18 @@ export class UserDetail {
     call: () => Promise<UserDetails>,
     doneKey: string,
     params?: Record<string, unknown>,
-  ): Promise<void> {
-    if (this.busy()) return;
+  ): Promise<boolean> {
+    if (this.busy()) return false;
     this.busy.set(name);
     this.error.set(null);
     try {
       this.user.set(await call());
       this.toasts.show(doneKey, params);
+      return true;
     } catch (error) {
       this.error.set(error);
       this.serverCodes.set(serverFieldCodes(error));
+      return false;
     } finally {
       this.busy.set(null);
     }

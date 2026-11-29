@@ -54,7 +54,7 @@ public class TenantUsersController(IUserManagementService users) : ApiController
     public async Task<IActionResult> Unlock(Guid tenantId, Guid id, CancellationToken cancellationToken) =>
         OkOrError(await users.UnlockAsync(tenantId, id, cancellationToken));
 
-    /// <summary>Soft delete. Permanent deletion is a separate, later action (Phase 5, D13).</summary>
+    /// <summary>Soft delete. Permanent deletion is the separate "erase" action below.</summary>
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid tenantId, Guid id, CancellationToken cancellationToken) =>
         OkOrError(await users.SoftDeleteAsync(tenantId, id, cancellationToken));
@@ -62,6 +62,14 @@ public class TenantUsersController(IUserManagementService users) : ApiController
     [HttpPost("{id:guid}/restore")]
     public async Task<IActionResult> Restore(Guid tenantId, Guid id, CancellationToken cancellationToken) =>
         OkOrError(await users.RestoreAsync(tenantId, id, cancellationToken));
+
+    /// <summary>Permanent delete (ADR 0006). POST with a body, because the typed username is part of the request.</summary>
+    [HttpPost("{id:guid}/erase")]
+    public async Task<IActionResult> Erase(Guid tenantId, Guid id, EraseUserRequest request, CancellationToken cancellationToken)
+    {
+        var result = await users.EraseAsync(tenantId, id, request.ConfirmUserName, cancellationToken);
+        return result.IsSuccess ? NoContent() : ErrorResult(result.Error!);
+    }
 }
 
 /// <summary>Control Panel: search users across every tenant; ?deleted=true is the Deleted users view.</summary>

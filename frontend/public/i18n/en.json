@@ -41,7 +41,8 @@
     "loading": "Loading…",
     "cancel": "Cancel",
     "retry": "Try again",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "save": "Save changes"
   },
   "titles": {
     "signIn": "Sign in",
@@ -112,7 +113,9 @@
       "role_invalid": "Choose a role.",
       "last_supervisor": "This is the organization's only active supervisor. Make someone else a supervisor first.",
       "deleted": "This user has been deleted.",
-      "not_deleted": "This user isn't deleted."
+      "not_deleted": "This user isn't deleted.",
+      "self": "You can't do this to your own account.",
+      "confirmation_mismatch": "That isn't this user's username."
     },
     "concurrency": {
       "conflict": "Someone else changed this in the meantime. Reload to see their version, then make your change again."
@@ -148,6 +151,80 @@
     "showPassword": "Show password",
     "generatePassword": "Generate password",
     "copyPassword": "Copy",
-    "passwordCopied": "Password copied."
+    "passwordCopied": "Password copied.",
+    "title": "Users",
+    "views": "User views",
+    "allUsers": "All users",
+    "deletedUsers": "Deleted users",
+    "deletedNote": "Deleted users can't sign in and are hidden from their organization. Their email and username stay reserved. Restore brings a user back as active.",
+    "search": "Search by name, username or email",
+    "allRoles": "All roles",
+    "tenant": "Organization",
+    "state": "Account",
+    "lastSignIn": "Last sign-in",
+    "deletedAt": "Deleted",
+    "never": "Never",
+    "empty": "No users yet.",
+    "noMatches": "No users match these filters.",
+    "noDeleted": "No deleted users.",
+    "new": "New user",
+    "newIn": "New user in {{tenant}}",
+    "create": "Create user",
+    "created": "{{name}} was created.",
+    "profile": "Profile",
+    "saved": "Changes saved.",
+    "changeRole": "Change role",
+    "roleHint": "A new role signs the user out of every session, so their next sign-in uses it. An organization always keeps at least one active supervisor.",
+    "roleConfirm": {
+      "title": "Make this user a {{role}}?",
+      "message": "They are signed out everywhere and sign in again with the new role."
+    },
+    "roleChanged": "Role changed.",
+    "setPassword": "Set new password",
+    "setPasswordFor": "New password for {{name}}",
+    "setPasswordNote": "For a forgotten password. The user is signed out everywhere and signs in with this password.",
+    "passwordSet": "New password set. Give it to the user now.",
+    "actions": {
+      "deactivate": {
+        "button": "Deactivate",
+        "title": "Deactivate {{name}}?",
+        "message": "They are signed out right away and can't sign in until reactivated. They stay in the user list.",
+        "done": "{{name}} is deactivated."
+      },
+      "reactivate": {
+        "button": "Reactivate",
+        "done": "{{name}} can sign in again."
+      },
+      "unlock": {
+        "button": "Unlock",
+        "done": "{{name}} is unlocked."
+      },
+      "delete": {
+        "button": "Delete",
+        "title": "Delete {{name}}?",
+        "message": "They are signed out and hidden from their organization. Their history stays. You can restore them from Deleted users.",
+        "done": "{{name}} was deleted.",
+        "messageTenant": "They are signed out and hidden from your organization. Their history stays. Only the platform administrator can restore them."
+      },
+      "restore": {
+        "button": "Restore",
+        "done": "{{name}} is restored and active."
+      }
+    },
+    "facts": "At a glance",
+    "erase": {
+      "button": "Delete permanently",
+      "title": "Permanently delete {{name}}?",
+      "message": "Their name, email, phone and password are removed for good, and the email and username become free. Their past actions stay and show as a removed user. This can't be undone.",
+      "confirmLabel": "Type {{userName}} to confirm",
+      "done": "The user was permanently deleted."
+    }
+  },
+  "accountState": {
+    "active": "Active",
+    "locked": "Locked",
+    "lockedUntil": "Locked until {{time}}",
+    "deactivated": "Deactivated",
+    "deleted": "Deleted"
   }
 }

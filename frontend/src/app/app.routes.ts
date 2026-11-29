@@ -1,6 +1,6 @@
 import { Route, Routes } from '@angular/router';
 import { provideTranslocoScope } from '@jsverse/transloco';
-import { planeGuard, signedOutGuard } from './core/auth/auth.guards';
+import { planeGuard, roleGuard, signedOutGuard } from './core/auth/auth.guards';
 
 // Feature strings live in public/i18n/system-status/ and load with this route (alias: systemStatus).
 const systemStatus: Route = {
@@ -64,7 +64,28 @@ export const routes: Routes = [
     canActivate: [planeGuard('tenant')],
     loadComponent: shell,
     data: { plane: 'tenant' },
-    children: [...devRoutes, systemStatus],
+    children: [
+      ...devRoutes,
+      systemStatus,
+      // Supervisor user management: the Control Panel's user screens, pointed at api/users (Phase 5).
+      {
+        path: 'users',
+        canActivate: [roleGuard('Supervisor')],
+        children: [
+          {
+            path: '',
+            title: 'titles.users',
+            loadComponent: () =>
+              import('./features/users/tenant-users-page').then((m) => m.TenantUsersPage),
+          },
+          {
+            path: ':id',
+            title: 'titles.user',
+            loadComponent: () => import('./features/users/user-detail').then((m) => m.UserDetail),
+          },
+        ],
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

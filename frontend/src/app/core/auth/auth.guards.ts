@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Plane } from '../../layouts/shell/shell';
-import { AuthService } from './auth.service';
+import { AuthService, UserRole } from './auth.service';
 
 /**
  * Route guards improve the experience only: they send people to the right place.
@@ -18,6 +18,14 @@ export function planeGuard(plane: Plane): CanActivateFn {
       return router.createUrlTree(['/sign-in'], { queryParams: { returnUrl: state.url } });
     const allowed = plane === 'platform' ? auth.isPlatformAdmin() : !auth.isPlatformAdmin();
     return allowed || router.parseUrl(auth.homeUrl());
+  };
+}
+
+/** A page for one tenant role (e.g. Supervisor user management). Runs after planeGuard, so the user is signed in. */
+export function roleGuard(role: UserRole): CanActivateFn {
+  return () => {
+    const auth = inject(AuthService);
+    return auth.user()?.role === role || inject(Router).parseUrl(auth.homeUrl());
   };
 }
 

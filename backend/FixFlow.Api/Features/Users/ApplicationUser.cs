@@ -25,6 +25,11 @@ public class ApplicationUser : IdentityUser<Guid>
     public DateTimeOffset? LastSignInAt { get; set; }
     /// <summary>"ar", "en", or null = use the tenant's default language (CLAUDE.md §13.1).</summary>
     public string? PreferredLanguage { get; set; }
+    /// <summary>
+    /// Set by permanent delete (ADR 0006): the row stays so history keeps pointing at something, but every personal
+    /// field is wiped. An erased user is gone from every list and action.
+    /// </summary>
+    public DateTimeOffset? ErasedAt { get; set; }
 }
 
 public class ApplicationUserConfiguration : IEntityTypeConfiguration<ApplicationUser>

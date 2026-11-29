@@ -6,21 +6,22 @@ import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { IconSearch, IconTrash, IconUsers } from '@tabler/icons-angular';
 import { debounceTime } from 'rxjs';
-import { ApiErrors } from '../../../core/http/api-error';
-import { LocalDatePipe } from '../../../core/i18n/local-date.pipe';
-import { Button } from '../../../shared/ui/button/button';
-import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
-import { Field, FieldInput } from '../../../shared/ui/field/field';
-import { Pagination } from '../../../shared/ui/pagination/pagination';
-import { SortHeader, Table } from '../../../shared/ui/table/table';
-import { TENANT_ROLES } from '../../users/user-fields/user-fields';
-import { Paged } from '../tenants/tenants.api';
+import { ApiErrors } from '../../core/http/api-error';
+import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
+import { Button } from '../../shared/ui/button/button';
+import { EmptyState } from '../../shared/ui/empty-state/empty-state';
+import { Field, FieldInput } from '../../shared/ui/field/field';
+import { Pagination } from '../../shared/ui/pagination/pagination';
+import { SortHeader, Table } from '../../shared/ui/table/table';
+import { TENANT_ROLES } from './user-fields/user-fields';
+import { Paged } from '../platform/tenants/tenants.api';
 import { AccountStateBadge } from './account-state-badge';
-import { PLATFORM_USERS_URL, UserListItem, tenantUsersUrl } from './users.api';
+import { UserListItem, UsersApi } from './users.api';
 
 /**
  * Users with search, role filter, sorting and paging. One tenant's users (tenantId set) or every tenant's
- * (tenantId null: adds a Tenant column). deleted=true is the Deleted users view.
+ * (tenantId null, Platform Admin only: adds a Tenant column). deleted=true is the Deleted users view.
+ * Serves both planes: a Supervisor passes their own tenant and UsersApi calls api/users.
  * shortcut: filters live in the component, not the URL like the tenant list; move them to the URL if admins
  * need shareable or Back-button-safe user searches.
  */
@@ -75,6 +76,7 @@ import { PLATFORM_USERS_URL, UserListItem, tenantUsersUrl } from './users.api';
 })
 export class UserTable {
   protected readonly apiErrors = inject(ApiErrors);
+  protected readonly api = inject(UsersApi);
 
   readonly tenantId = input<string | null>(null);
   readonly deleted = input(false);
@@ -85,7 +87,7 @@ export class UserTable {
   protected readonly page = signal(1);
 
   protected readonly users = httpResource<Paged<UserListItem>>(() => ({
-    url: this.tenantId() ? tenantUsersUrl(this.tenantId()!) : PLATFORM_USERS_URL,
+    url: this.api.collectionUrl(this.tenantId()),
     params: {
       ...(this.search() ? { search: this.search() } : {}),
       ...(this.role() ? { role: this.role() } : {}),

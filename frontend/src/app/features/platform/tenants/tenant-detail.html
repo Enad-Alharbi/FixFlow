@@ -87,9 +87,9 @@
 
     <section class="users" aria-labelledby="users-title">
       <header class="page-header">
-        <h2 id="users-title">{{ t('platform.users.title') }}</h2>
+        <h2 id="users-title">{{ t('users.title') }}</h2>
         <button appButton variant="primary" type="button" (click)="createUser()">
-          <tabler-icon [icon]="icons.add" aria-hidden="true" />{{ t('platform.users.new') }}
+          <tabler-icon [icon]="icons.add" aria-hidden="true" />{{ t('users.new') }}
         </button>
       </header>
       <app-user-table [tenantId]="current.id" />

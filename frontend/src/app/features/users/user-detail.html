@@ -1,7 +1,11 @@
 <ng-container *transloco="let t">
-  <a class="back-link" [routerLink]="['/platform/tenants', tenantId()]">
+  <a class="back-link" [routerLink]="back()">
     <tabler-icon class="icon-mirror" [icon]="icons.back" aria-hidden="true" />
-    <bdi>{{ tenant.value()?.name ?? t('titles.tenant') }}</bdi>
+    @if (admin()) {
+      <bdi>{{ tenantName() ?? t('titles.tenant') }}</bdi>
+    } @else {
+      {{ t('titles.users') }}
+    }
   </a>
 
   @if (user.error(); as loadError) {
@@ -21,32 +25,42 @@
       </div>
       <div class="actions">
         @if (state() === 'deleted') {
-          <button
-            appButton
-            variant="primary"
-            type="button"
-            [loading]="busy() === 'restore'"
-            (click)="act('restore')"
-          >
-            {{ t('platform.users.actions.restore.button') }}
-          </button>
-        } @else {
-          <button appButton type="button" (click)="setPassword()">
-            {{ t('platform.users.setPassword') }}
-          </button>
-          @if (state() === 'locked') {
-            <button appButton type="button" [loading]="busy() === 'unlock'" (click)="act('unlock')">
-              {{ t('platform.users.actions.unlock.button') }}
+          @if (admin()) {
+            <button
+              appButton
+              variant="primary"
+              type="button"
+              [loading]="busy() === 'restore'"
+              (click)="act('restore')"
+            >
+              {{ t('users.actions.restore.button') }}
+            </button>
+            <button appButton type="button" (click)="erase()">
+              {{ t('users.erase.button') }}
             </button>
           }
-          @if (state() === 'deactivated') {
+        } @else {
+          @if (!isSelf()) {
+            <!-- Your own password is changed from your profile, with the current one (D20). -->
+            <button appButton type="button" (click)="setPassword()">
+              {{ t('users.setPassword') }}
+            </button>
+          }
+          @if (state() === 'locked') {
+            <button appButton type="button" [loading]="busy() === 'unlock'" (click)="act('unlock')">
+              {{ t('users.actions.unlock.button') }}
+            </button>
+          }
+          @if (isSelf()) {
+            <!-- Nobody deactivates or deletes themselves (D20); the API refuses it too. -->
+          } @else if (state() === 'deactivated') {
             <button
               appButton
               type="button"
               [loading]="busy() === 'reactivate'"
               (click)="act('reactivate')"
             >
-              {{ t('platform.users.actions.reactivate.button') }}
+              {{ t('users.actions.reactivate.button') }}
             </button>
           } @else {
             <button
@@ -55,18 +69,20 @@
               [loading]="busy() === 'deactivate'"
               (click)="act('deactivate')"
             >
-              {{ t('platform.users.actions.deactivate.button') }}
+              {{ t('users.actions.deactivate.button') }}
             </button>
           }
-          <button appButton type="button" [loading]="busy() === 'delete'" (click)="act('delete')">
-            {{ t('platform.users.actions.delete.button') }}
-          </button>
+          @if (!isSelf()) {
+            <button appButton type="button" [loading]="busy() === 'delete'" (click)="act('delete')">
+              {{ t('users.actions.delete.button') }}
+            </button>
+          }
         }
       </div>
     </header>
 
     @if (state() === 'deleted') {
-      <p class="status-note">{{ t('platform.users.deletedNote') }}</p>
+      <p class="status-note">{{ t('users.deletedNote') }}</p>
     }
 
     <!-- Always present, so screen readers announce the message when it appears. -->
@@ -86,7 +102,7 @@
           novalidate
           aria-labelledby="profile-title"
         >
-          <h2 id="profile-title">{{ t('platform.users.profile') }}</h2>
+          <h2 id="profile-title">{{ t('users.profile') }}</h2>
           <app-user-fields
             [form]="form"
             [serverCodes]="serverCodes()"
@@ -103,7 +119,7 @@
                 [disabled]="form.pristine"
                 [loading]="busy() === 'save'"
               >
-                {{ t('platform.tenants.save') }}
+                {{ t('common.save') }}
               </button>
             </div>
           }
@@ -126,29 +142,27 @@
               [loading]="busy() === 'role'"
               (click)="changeRole()"
             >
-              {{ t('platform.users.changeRole') }}
+              {{ t('users.changeRole') }}
             </button>
           </div>
-          <p class="muted">{{ t('platform.users.roleHint') }}</p>
+          <p class="muted">{{ t('users.roleHint') }}</p>
         </section>
       </div>
 
       <aside class="panel facts" aria-labelledby="facts-title">
-        <h2 id="facts-title">{{ t('platform.tenants.sections.facts') }}</h2>
+        <h2 id="facts-title">{{ t('users.facts') }}</h2>
         <dl>
-          <dt>{{ t('platform.users.lastSignIn') }}</dt>
+          <dt>{{ t('users.lastSignIn') }}</dt>
           <dd>
-            {{
-              current.lastSignInAt ? (current.lastSignInAt | localDate) : t('platform.users.never')
-            }}
+            {{ current.lastSignInAt ? (current.lastSignInAt | localDate) : t('users.never') }}
           </dd>
           @if (current.deletedAt) {
-            <dt>{{ t('platform.users.deletedAt') }}</dt>
+            <dt>{{ t('users.deletedAt') }}</dt>
             <dd>{{ current.deletedAt | localDate }}</dd>
           }
-          <dt>{{ t('platform.users.tenant') }}</dt>
+          <dt>{{ t('users.tenant') }}</dt>
           <dd>
-            <bdi>{{ tenant.value()?.name }}</bdi>
+            <bdi>{{ tenantName() }}</bdi>
           </dd>
         </dl>
       </aside>
