@@ -81,6 +81,7 @@ export class StyleGuide {
     categoryName: 'Air conditioning',
     locationPath: ['Main building', 'الطابق 2', 'Room 204'],
     requester: { id: 'r', displayName: 'Rita Hayes', removed: false },
+    technician: { id: 't', displayName: 'خالد الحربي', removed: false },
     createdAt: '2026-11-24T05:12:00Z',
     updatedAt: '2026-11-24T05:41:00Z',
   };

@@ -31,6 +31,39 @@
             <p class="description" dir="auto">{{ r.description }}</p>
           </section>
         }
+
+        @if (r.assignments.length > 0) {
+          <section class="panel" aria-labelledby="assignments-heading">
+            <h2 id="assignments-heading">{{ t('requests.assignments.title') }}</h2>
+            <ol class="assignments">
+              @for (a of r.assignments; track a.assignedAt) {
+                <li [class.current]="!a.endedAt">
+                  <span class="who">
+                    <bdi>{{ a.technician.displayName ?? t('requests.removedPerson') }}</bdi>
+                    @if (a.technician.removed && a.technician.displayName) {
+                      <span class="removed">{{ t('requests.removed') }}</span>
+                    }
+                    @if (!a.endedAt) {
+                      <span class="now">{{ t('requests.assignments.current') }}</span>
+                    }
+                  </span>
+                  <span class="meta">
+                    {{
+                      t('requests.assignments.by', {
+                        name: a.assignedBy.displayName ?? t('requests.removedPerson'),
+                      })
+                    }}
+                    · <span class="date">{{ a.assignedAt | localDate }}</span>
+                    @if (a.endedAt) {
+                      –
+                      <span class="date">{{ a.endedAt | localDate }}</span>
+                    }
+                  </span>
+                </li>
+              }
+            </ol>
+          </section>
+        }
       </div>
 
       <aside class="panel side" [attr.aria-label]="t('requests.next.label')">
@@ -63,6 +96,13 @@
               </button>
             }
           </div>
+        }
+        @if (r.actions.includes('assign')) {
+          <app-assign-panel
+            [request]="r"
+            (assigned)="assigned($event)"
+            (conflict)="request.reload()"
+          />
         }
         <div role="alert">
           @if (error(); as e) {

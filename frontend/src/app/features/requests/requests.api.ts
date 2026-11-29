@@ -40,12 +40,29 @@ export interface RequestListItem {
   categoryName: string;
   locationPath: string[];
   requester: RequestPerson;
+  /** Who holds it now (Phase 8); null until a Supervisor assigns it. */
+  technician: RequestPerson | null;
   createdAt: string;
   updatedAt: string;
 }
 
 /** What the caller may do now, decided by the server (D26). */
-export type RequestAction = 'edit' | 'triage' | 'cancel';
+export type RequestAction = 'edit' | 'triage' | 'assign' | 'cancel';
+
+/** One period of a technician holding the request; endedAt null = now. */
+export interface AssignmentItem {
+  technician: RequestPerson;
+  assignedBy: RequestPerson;
+  assignedAt: string;
+  endedAt: string | null;
+}
+
+/** An eligible technician (active, Technician role, this tenant) and their open work (Assigned + In progress). */
+export interface TechnicianItem {
+  id: string;
+  displayName: string;
+  openCount: number;
+}
 
 export interface RequestDetails extends RequestListItem {
   description: string;
@@ -53,6 +70,8 @@ export interface RequestDetails extends RequestListItem {
   locationId: string | null;
   rowVersion: string;
   actions: RequestAction[];
+  /** Newest first. */
+  assignments: AssignmentItem[];
 }
 
 export interface CreateRequestBody {
@@ -69,6 +88,7 @@ export interface UpdateRequestBody extends CreateRequestBody {
 }
 
 export const REQUESTS_URL = `${environment.apiUrl}/api/requests`;
+export const TECHNICIANS_URL = `${environment.apiUrl}/api/technicians`;
 
 /** "REQ-000123": the per-tenant number as people say it. */
 export const requestNumber = (n: number) => `REQ-${String(n).padStart(6, '0')}`;
@@ -87,6 +107,13 @@ export class RequestsApi {
   /** The whole editable state plus the version it was read at (409 concurrency.conflict if it changed since). */
   update(id: string, body: UpdateRequestBody): Promise<RequestDetails> {
     return firstValueFrom(this.http.put<RequestDetails>(`${REQUESTS_URL}/${id}`, body));
+  }
+
+  /** Assign or reassign (Supervisor), with the version the Supervisor was looking at. */
+  assign(id: string, technicianId: string, rowVersion: string): Promise<RequestDetails> {
+    return firstValueFrom(
+      this.http.post<RequestDetails>(`${REQUESTS_URL}/${id}/assign`, { technicianId, rowVersion }),
+    );
   }
 
   cancel(id: string): Promise<RequestDetails> {

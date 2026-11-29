@@ -115,8 +115,9 @@
   gap: var(--space-4);
   margin-block-start: var(--space-1);
 
+  // As many columns as fit (up to five fields: category, requester, technician, priority, date).
   @include bp.from(md) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   }
 
   > div {
@@ -221,4 +222,9 @@ h1.title {
 
 .rail[data-status='closed'] {
   --rail-now: var(--status-closed-bg);
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-weight: var(--fw-regular);
 }

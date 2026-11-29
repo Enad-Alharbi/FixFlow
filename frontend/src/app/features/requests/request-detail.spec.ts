@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { provideTestTranslations } from '../../core/i18n/testing';
 import { Confirm } from '../../shared/ui/dialog/dialog';
 import { RequestDetail } from './request-detail';
-import { REQUESTS_URL, RequestAction, RequestDetails } from './requests.api';
+import { REQUESTS_URL, RequestAction, RequestDetails, TECHNICIANS_URL } from './requests.api';
 
 const details = (actions: RequestAction[], status: RequestDetails['status'] = 'Submitted') =>
   ({
@@ -21,11 +21,15 @@ const details = (actions: RequestAction[], status: RequestDetails['status'] = 'S
     locationId: null,
     locationPath: [],
     requester: { id: 'u1', displayName: 'Rita', removed: false },
+    technician: null,
     createdAt: '2026-11-29T08:00:00Z',
     updatedAt: '2026-11-29T08:00:00Z',
     rowVersion: 'AAAAAAAAB9E=',
     actions,
+    assignments: [],
   }) satisfies RequestDetails;
+
+const TECHNICIANS = [{ id: 't1', displayName: 'Tom', openCount: 2 }];
 
 describe('RequestDetail', () => {
   async function open(request: RequestDetails, confirmed = true) {
@@ -45,6 +49,10 @@ describe('RequestDetail', () => {
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(`${REQUESTS_URL}/${request.id}`).flush(request);
+    // The assign panel (Supervisors) loads the technicians once it renders; answer it, or whenStable never settles.
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    http.match(TECHNICIANS_URL).forEach((r) => r.flush(TECHNICIANS));
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -84,5 +92,29 @@ describe('RequestDetail', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('app-status-badge')?.textContent?.trim()).toBe('Cancelled');
+  });
+
+  it('assigns the chosen technician with the version on screen, showing each workload', async () => {
+    const { el, http, fixture } = await open(details(['triage', 'assign']));
+
+    const select = el.querySelector<HTMLSelectElement>('app-assign-panel select')!;
+    expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
+      'Choose…',
+      'Tom (2 open)',
+    ]);
+    select.value = 't1';
+    select.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('app-assign-panel button[type=submit]')!.click();
+    await fixture.whenStable();
+
+    const sent = http.expectOne(`${REQUESTS_URL}/r1/assign`);
+    expect(sent.request.body).toEqual({ technicianId: 't1', rowVersion: 'AAAAAAAAB9E=' });
+    sent.flush({
+      ...details(['triage', 'assign'], 'Assigned'),
+      technician: { id: 't1', displayName: 'Tom', removed: false },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('app-status-badge')?.textContent?.trim()).toBe('Assigned');
   });
 });

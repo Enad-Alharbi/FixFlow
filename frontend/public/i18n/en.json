@@ -157,7 +157,9 @@
       "priority_invalid": "Choose a priority.",
       "field_not_editable": "You can't change that on this request.",
       "not_editable": "This request can't be changed any more.",
-      "invalid_transition": "This request can't do that in its current status."
+      "invalid_transition": "This request can't do that in its current status.",
+      "technician_invalid": "Choose an active technician.",
+      "already_assigned": "This technician already has the request."
     }
   },
   "pagination": {
@@ -337,7 +339,10 @@
     "statusFilter": "Status",
     "filter": {
       "all": "All requests",
-      "open": "Open (not finished)"
+      "open": "Open (not finished)",
+      "anyone": "Anyone",
+      "mine": "Assigned to me now",
+      "worked": "Everything I worked on"
     },
     "empty": "No requests yet. Report the first problem.",
     "noMatches": "No requests match these filters.",
@@ -354,7 +359,8 @@
       "reported": "Reported",
       "suggestedPriority": "Suggested priority",
       "priority": "Priority",
-      "updated": "Last updated"
+      "updated": "Last updated",
+      "technician": "Technician"
     },
     "form": {
       "title": "Report a problem",
@@ -386,8 +392,27 @@
       "label": "What you can do",
       "nothing": "Nothing to do here right now.",
       "owner": "You can still change or cancel this request until a supervisor starts on it.",
-      "triage": "Set the final priority, or correct the category or place."
+      "triage": "Assign a technician, set the final priority, or correct the category or place."
     },
-    "keepRequest": "Keep request"
+    "keepRequest": "Keep request",
+    "myWork": "My work",
+    "emptyQueue": "Nothing assigned to you right now.",
+    "notAssigned": "Not assigned yet",
+    "technicianFilter": "Technician",
+    "scopeFilter": "Show",
+    "assign": {
+      "label": "Technician",
+      "option": "{{name}} ({{count}} open)",
+      "optionCurrent": "{{name}} (has it now)",
+      "none": "There are no active technicians. Add one under Users.",
+      "submit": "Assign",
+      "reassign": "Reassign",
+      "done": "Assigned to {{name}}."
+    },
+    "assignments": {
+      "title": "Assignment history",
+      "current": "Has it now",
+      "by": "Assigned by {{name}}"
+    }
   }
 }

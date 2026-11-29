@@ -1,6 +1,6 @@
 <ng-container *transloco="let t">
   <header class="page-header">
-    <h1>{{ t(isSupervisor() ? 'requests.title' : 'requests.myTitle') }}</h1>
+    <h1>{{ t(title()) }}</h1>
     @if (canReport()) {
       <a appButton variant="primary" routerLink="/requests/new">
         <tabler-icon [icon]="icons.add" aria-hidden="true" />{{ t('requests.report') }}
@@ -22,6 +22,28 @@
         }
       </select>
     </app-field>
+    @if (isSupervisor()) {
+      <app-field [label]="t('requests.technicianFilter')">
+        <select appInput (change)="setTechnician($any($event.target).value)">
+          <option value="" [selected]="!technician()">{{ t('requests.filter.anyone') }}</option>
+          @for (tech of technicians.value() ?? []; track tech.id) {
+            <option [value]="tech.id" [selected]="tech.id === technician()">
+              {{ t('requests.assign.option', { name: tech.displayName, count: tech.openCount }) }}
+            </option>
+          }
+        </select>
+      </app-field>
+    }
+    @if (isTechnician()) {
+      <app-field [label]="t('requests.scopeFilter')">
+        <select appInput (change)="setScope($any($event.target).value)">
+          <option value="" [selected]="scope() !== 'all'">{{ t('requests.filter.mine') }}</option>
+          <option value="all" [selected]="scope() === 'all'">
+            {{ t('requests.filter.worked') }}
+          </option>
+        </select>
+      </app-field>
+    }
   </div>
 
   @if (requests.error(); as error) {
@@ -33,7 +55,10 @@
     @if (filtered()) {
       <app-empty-state [icon]="icons.search" [message]="t('requests.noMatches')" />
     } @else {
-      <app-empty-state [icon]="icons.empty" [message]="t('requests.empty')">
+      <app-empty-state
+        [icon]="icons.empty"
+        [message]="t(isTechnician() ? 'requests.emptyQueue' : 'requests.empty')"
+      >
         @if (canReport()) {
           <a appButton variant="primary" routerLink="/requests/new">{{ t('requests.report') }}</a>
         }
@@ -57,7 +82,7 @@
             <app-work-tag
               [request]="request"
               [link]="'/requests/' + request.id"
-              [showRequester]="isSupervisor()"
+              [showRequester]="isSupervisor() || isTechnician()"
             />
           </li>
         }

@@ -18,7 +18,14 @@ import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { Field, FieldInput } from '../../shared/ui/field/field';
 import { Pagination } from '../../shared/ui/pagination/pagination';
 import type { Paged } from '../platform/tenants/tenants.api';
-import { API_STATUSES, ApiRequestStatus, REQUESTS_URL, RequestListItem } from './requests.api';
+import {
+  API_STATUSES,
+  ApiRequestStatus,
+  REQUESTS_URL,
+  RequestListItem,
+  TECHNICIANS_URL,
+  TechnicianItem,
+} from './requests.api';
 import { WorkTag } from './work-tag';
 
 /** '' = everything; 'open' = not finished yet. */
@@ -59,8 +66,21 @@ export class RequestList {
   readonly search = input<string>();
   readonly status = input<string>();
   readonly page = input<string>();
+  /** Supervisor: one technician's current work (an id), or everyone's (absent). */
+  readonly technician = input<string>();
+  /** Technician: 'all' = everything I worked on; absent = what I hold now (the queue). */
+  readonly scope = input<string>();
 
   protected readonly isSupervisor = computed(() => this.auth.user()?.role === 'Supervisor');
+  protected readonly isTechnician = computed(() => this.auth.user()?.role === 'Technician');
+  /** The current-work filter sent to the API: a technician's own queue by default, or the Supervisor's choice. */
+  private readonly technicianId = computed(() => {
+    if (this.isTechnician()) return this.scope() === 'all' ? null : (this.auth.user()?.id ?? null);
+    return this.isSupervisor() ? (this.technician() ?? null) : null;
+  });
+  protected readonly technicians = httpResource<TechnicianItem[]>(() =>
+    this.isSupervisor() ? TECHNICIANS_URL : undefined,
+  );
   /** Technicians work on requests; they don't file them (D2). */
   protected readonly canReport = computed(() =>
     ['Requester', 'Supervisor'].includes(this.auth.user()?.role ?? ''),
@@ -76,6 +96,7 @@ export class RequestList {
     params: {
       ...(this.search() ? { search: this.search()! } : {}),
       ...(STATUS_PARAM[this.statusFilter()] ? { status: STATUS_PARAM[this.statusFilter()]! } : {}),
+      ...(this.technicianId() ? { technicianId: this.technicianId()! } : {}),
       page: this.page() ?? '1',
       pageSize: '20',
     },
@@ -83,7 +104,16 @@ export class RequestList {
 
   protected readonly searchBox = new FormControl('', { nonNullable: true });
   protected readonly skeletons = [1, 2, 3];
-  protected readonly filtered = computed(() => !!this.search() || this.statusFilter() !== '');
+  protected readonly filtered = computed(
+    () => !!this.search() || this.statusFilter() !== '' || !!this.technician(),
+  );
+  protected readonly title = computed(() =>
+    this.isSupervisor()
+      ? 'requests.title'
+      : this.isTechnician()
+        ? 'requests.myWork'
+        : 'requests.myTitle',
+  );
   protected readonly icons = { add: IconPlus, search: IconSearch, empty: IconClipboardText };
 
   constructor() {
@@ -101,6 +131,14 @@ export class RequestList {
 
   protected setStatus(status: string): void {
     this.navigate({ status: status || null, page: null });
+  }
+
+  protected setTechnician(id: string): void {
+    this.navigate({ technician: id || null, page: null });
+  }
+
+  protected setScope(scope: string): void {
+    this.navigate({ scope: scope || null, page: null });
   }
 
   protected setPage(page: number): void {

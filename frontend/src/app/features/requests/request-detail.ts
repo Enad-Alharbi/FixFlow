@@ -15,6 +15,7 @@ import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { Button } from '../../shared/ui/button/button';
 import { Confirm } from '../../shared/ui/dialog/dialog';
 import { Toasts } from '../../shared/ui/toast/toast';
+import { AssignPanel } from './assign-panel';
 import { RequestForm } from './request-form';
 import { REQUESTS_URL, RequestDetails, RequestsApi, requestNumber } from './requests.api';
 import { WorkTag } from './work-tag';
@@ -31,6 +32,7 @@ import { WorkTag } from './work-tag';
     TablerIconComponent,
     LocalDatePipe,
     Button,
+    AssignPanel,
     RequestForm,
     WorkTag,
   ],
@@ -69,6 +71,11 @@ export class RequestDetail {
     this.request.set(request);
     this.editing.set(false);
     this.toasts.show('requests.saved');
+  }
+
+  protected assigned(request: RequestDetails): void {
+    this.request.set(request);
+    this.toasts.show('requests.assign.done', { name: request.technician?.displayName ?? '' });
   }
 
   protected async cancel(request: RequestDetails): Promise<void> {

@@ -79,3 +79,43 @@ dd {
   border: var(--border-width) solid var(--color-border);
   background: var(--color-skeleton);
 }
+
+// Assignment history: newest first, the current holder marked.
+.assignments {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    gap: var(--space-1);
+    padding-inline-start: var(--space-3);
+    border-inline-start: var(--space-1) solid var(--color-border);
+  }
+
+  .current {
+    border-inline-start-color: var(--status-assigned-bg);
+  }
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-weight: var(--fw-semibold);
+}
+
+.now {
+  color: var(--status-assigned-bg);
+  font-size: var(--fs-sm);
+}
+
+.meta,
+.removed {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+}

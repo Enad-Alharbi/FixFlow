@@ -11,7 +11,7 @@
   gap: var(--space-4);
 
   @include bp.from(md) {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) repeat(auto-fit, minmax(10rem, 1fr));
   }
 }
 

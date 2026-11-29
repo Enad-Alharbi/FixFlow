@@ -48,6 +48,22 @@
           </span>
         </div>
       }
+      @if (request().technician; as tech) {
+        <div>
+          <span class="label">{{ t('requests.fields.technician') }}</span>
+          <span class="value">
+            <bdi>{{ tech.displayName ?? t('requests.removedPerson') }}</bdi>
+            @if (tech.removed && tech.displayName) {
+              <span class="removed">{{ t('requests.removed') }}</span>
+            }
+          </span>
+        </div>
+      } @else if (page()) {
+        <div>
+          <span class="label">{{ t('requests.fields.technician') }}</span>
+          <span class="value muted">{{ t('requests.notAssigned') }}</span>
+        </div>
+      }
       <app-priority
         [priority]="priority()"
         [label]="request().priority ? null : t('requests.fields.suggestedPriority')"
