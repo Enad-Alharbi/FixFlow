@@ -242,6 +242,47 @@ namespace FixFlow.Api.Infrastructure.Data.Migrations
                     b.ToTable("MaintenanceRequests", (string)null);
                 });
 
+            modelBuilder.Entity("FixFlow.Api.Features.Requests.RequestAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("AssignedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TechnicianId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedById");
+
+                    b.HasIndex("RequestId");
+
+                    b.HasIndex("TechnicianId");
+
+                    b.HasIndex("TenantId", "TechnicianId", "EndedAt");
+
+                    b.HasIndex(new[] { "RequestId" }, "IX_RequestAssignments_Current")
+                        .IsUnique()
+                        .HasFilter("[EndedAt] IS NULL");
+
+                    b.ToTable("RequestAssignments");
+                });
+
             modelBuilder.Entity("FixFlow.Api.Features.Tenants.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -547,6 +588,39 @@ namespace FixFlow.Api.Infrastructure.Data.Migrations
                     b.Navigation("Requester");
                 });
 
+            modelBuilder.Entity("FixFlow.Api.Features.Requests.RequestAssignment", b =>
+                {
+                    b.HasOne("FixFlow.Api.Features.Users.ApplicationUser", "AssignedBy")
+                        .WithMany()
+                        .HasForeignKey("AssignedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FixFlow.Api.Features.Requests.MaintenanceRequest", "Request")
+                        .WithMany("Assignments")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FixFlow.Api.Features.Users.ApplicationUser", "Technician")
+                        .WithMany()
+                        .HasForeignKey("TechnicianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FixFlow.Api.Features.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AssignedBy");
+
+                    b.Navigation("Request");
+
+                    b.Navigation("Technician");
+                });
+
             modelBuilder.Entity("FixFlow.Api.Features.Users.ApplicationUser", b =>
                 {
                     b.HasOne("FixFlow.Api.Features.Tenants.Tenant", "Tenant")
@@ -582,6 +656,11 @@ namespace FixFlow.Api.Infrastructure.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("FixFlow.Api.Features.Requests.MaintenanceRequest", b =>
+                {
+                    b.Navigation("Assignments");
                 });
 #pragma warning restore 612, 618
         }

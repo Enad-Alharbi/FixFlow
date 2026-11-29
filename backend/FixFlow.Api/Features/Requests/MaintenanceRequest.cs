@@ -40,6 +40,8 @@ public class MaintenanceRequest : ITenantOwned
     /// <summary>Optional (D26): a tenant may not have built its location tree yet.</summary>
     public Guid? LocationId { get; set; }
     public Location? Location { get; set; }
+    /// <summary>Every assignment, past and current (the current one has no EndedAt).</summary>
+    public List<RequestAssignment> Assignments { get; set; } = [];
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

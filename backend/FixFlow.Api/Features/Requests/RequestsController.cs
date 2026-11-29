@@ -38,6 +38,11 @@ public class RequestsController(IRequestService requests) : ApiControllerBase
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken) =>
         OkOrError(await requests.CancelAsync(Actor, id, cancellationToken));
 
+    [HttpPost("{id:guid}/assign")]
+    [Authorize(Policy = AuthPolicies.TenantSupervisor)]
+    public async Task<IActionResult> Assign(Guid id, AssignRequest request, CancellationToken cancellationToken) =>
+        OkOrError(await requests.AssignAsync(Actor, id, request, cancellationToken));
+
     // TenantMember guarantees both claims.
     private RequestActor Actor => new(
         Guid.Parse(User.FindFirst(FixFlowClaims.UserId)!.Value),

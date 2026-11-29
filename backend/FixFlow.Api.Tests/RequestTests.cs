@@ -136,7 +136,7 @@ public class RequestTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await a.Supervisor.PutAsJsonAsync(url, UpdateBody(edited, title: "Mine now"))).StatusCode);
 
         var asSupervisor = await OkAsync(await a.Supervisor.GetAsync(url));
-        Assert.Equal(["triage"], Actions(asSupervisor));
+        Assert.Equal(["triage", "assign"], Actions(asSupervisor));
         var triaged = await OkAsync(await a.Supervisor.PutAsJsonAsync(url, UpdateBody(asSupervisor, priority: "High")));
         Assert.Equal("High", triaged.GetProperty("priority").GetString());
 
