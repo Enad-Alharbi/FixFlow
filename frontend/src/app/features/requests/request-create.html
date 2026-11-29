@@ -1,0 +1,104 @@
+<ng-container *transloco="let t">
+  <a class="back-link" routerLink="/requests">
+    <tabler-icon class="icon-mirror" [icon]="icons.back" aria-hidden="true" />{{
+      t(isSupervisor() ? 'requests.title' : 'requests.myTitle')
+    }}
+  </a>
+  <header class="intro">
+    <h1>{{ t('requests.form.title') }}</h1>
+    <p class="muted">{{ t('requests.form.intro') }}</p>
+  </header>
+
+  <form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <app-field
+      [label]="t('requests.fields.title')"
+      [hint]="t('requests.form.titleHint')"
+      [error]="fieldError('title', t)"
+    >
+      <input
+        appInput
+        formControlName="title"
+        [maxLength]="limits.title"
+        autocomplete="off"
+        dir="auto"
+      />
+    </app-field>
+
+    <app-field
+      [label]="t('requests.fields.description')"
+      [hint]="t('requests.form.descriptionHint')"
+      [error]="fieldError('description', t)"
+    >
+      <textarea
+        appInput
+        formControlName="description"
+        rows="5"
+        [maxLength]="limits.description"
+        dir="auto"
+      ></textarea>
+    </app-field>
+
+    <div class="pair">
+      <app-field [label]="t('requests.fields.category')" [error]="fieldError('categoryId', t)">
+        <select appInput formControlName="categoryId">
+          <option value="">{{ t('requests.form.choose') }}</option>
+          @for (category of categories.value() ?? []; track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select>
+      </app-field>
+
+      <app-field
+        [label]="t('requests.fields.place')"
+        [hint]="t('requests.form.placeHint')"
+        [error]="fieldError('locationId', t)"
+      >
+        <select appInput formControlName="locationId">
+          <option value="">{{ t('requests.form.noPlace') }}</option>
+          @for (place of places(); track place.id) {
+            <option [value]="place.id">{{ place.label }}</option>
+          }
+        </select>
+      </app-field>
+    </div>
+
+    @if (noCategories()) {
+      <p class="alert" role="status">
+        <tabler-icon [icon]="icons.alert" aria-hidden="true" />
+        {{
+          t(isSupervisor() ? 'requests.form.noCategoriesSupervisor' : 'requests.form.noCategories')
+        }}
+        @if (isSupervisor()) {
+          <a routerLink="/categories">{{ t('nav.categories') }}</a>
+        }
+      </p>
+    }
+
+    <fieldset class="priorities">
+      <legend>{{ t('requests.fields.suggestedPriority') }}</legend>
+      <p class="hint">{{ t('requests.form.priorityHint') }}</p>
+      <div class="choices">
+        @for (priority of priorities; track priority) {
+          <label class="choice" [attr.data-priority]="priorityKey(priority)">
+            <input type="radio" formControlName="suggestedPriority" [value]="priority" />
+            <span>{{ t('priority.' + priorityKey(priority)) }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <!-- Always present, so screen readers announce the message when it appears. -->
+    <div role="alert">
+      @if (alertKey(); as key) {
+        <p class="alert"><tabler-icon [icon]="icons.alert" aria-hidden="true" />{{ t(key) }}</p>
+      }
+    </div>
+
+    <div class="actions">
+      <a appButton routerLink="/requests">{{ t('common.cancel') }}</a>
+      <button appButton variant="primary" type="submit" [loading]="saving()">
+        {{ t('requests.form.submit') }}
+      </button>
+    </div>
+  </form>
+</ng-container>

@@ -19,6 +19,8 @@ import { Toasts } from '../../../shared/ui/toast/toast';
 import { PasswordChecklist } from '../../../shared/ui/password-checklist/password-checklist';
 import { Priority, PriorityIndicator } from '../../../shared/ui/priority/priority';
 import { RequestStatus, StatusBadge } from '../../../shared/ui/status-badge/status-badge';
+import { RequestListItem } from '../../requests/requests.api';
+import { WorkTag } from '../../requests/work-tag';
 
 /**
  * Development-only page (/dev/style-guide) that renders every token and primitive.
@@ -40,6 +42,7 @@ import { RequestStatus, StatusBadge } from '../../../shared/ui/status-badge/stat
     SortHeader,
     Pagination,
     StateBadge,
+    WorkTag,
   ],
   templateUrl: './style-guide.html',
   styleUrl: './style-guide.scss',
@@ -67,6 +70,20 @@ export class StyleGuide {
     'cancelled',
   ];
   protected readonly priorities: Priority[] = ['low', 'medium', 'high', 'critical'];
+  // Sample data in both scripts: the tag must hold a long Arabic path as well as an English one.
+  protected readonly sampleRequest: RequestListItem = {
+    id: 'sample',
+    number: 123,
+    title: 'Air conditioner not cooling / المكيف لا يبرد',
+    status: 'Assigned',
+    suggestedPriority: 'Medium',
+    priority: 'High',
+    categoryName: 'Air conditioning',
+    locationPath: ['Main building', 'الطابق 2', 'Room 204'],
+    requester: { id: 'r', displayName: 'Rita Hayes', removed: false },
+    createdAt: '2026-11-24T05:12:00Z',
+    updatedAt: '2026-11-24T05:41:00Z',
+  };
   protected readonly typeScale = ['4xl', '3xl', '2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
   protected readonly spacing = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   protected readonly variants: ButtonVariant[] = ['primary', 'secondary', 'ghost', 'danger'];

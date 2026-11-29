@@ -15,6 +15,25 @@ export interface LocationItem extends CategoryItem {
   parentId: string | null;
 }
 
+export interface LocationNode {
+  item: LocationItem;
+  depth: number;
+  children: LocationNode[];
+}
+
+/** Flat rows → tree, children sorted by name like the API's list. */
+export function buildTree(rows: LocationItem[]): LocationNode[] {
+  const byParent = new Map<string | null, LocationItem[]>();
+  for (const row of rows) byParent.set(row.parentId, [...(byParent.get(row.parentId) ?? []), row]);
+  const build = (parentId: string | null, depth: number): LocationNode[] =>
+    (byParent.get(parentId) ?? []).map((item) => ({
+      item,
+      depth,
+      children: build(item.id, depth + 1),
+    }));
+  return build(null, 1);
+}
+
 export type ReferenceKind = 'categories' | 'locations';
 
 /** The Supervisor's view: inactive rows included. The tenant comes from the token, never the URL. */

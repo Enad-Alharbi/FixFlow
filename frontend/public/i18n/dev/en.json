@@ -45,5 +45,6 @@
   "emptyMessage": "No requests yet. Report the first issue.",
   "table": "Data table and pagination",
   "count": "Open requests",
-  "states": "State badges"
+  "states": "State badges",
+  "workTag": "Work tag"
 }

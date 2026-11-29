@@ -23,11 +23,12 @@ interface NavItem {
  */
 const NAV: Record<Plane, NavItem[]> = {
   tenant: [
-    { path: '/', labelKey: 'nav.systemStatus', exact: true },
+    { path: '/requests', labelKey: 'nav.requests' },
     { path: '/users', labelKey: 'nav.users', role: 'Supervisor' },
     { path: '/categories', labelKey: 'nav.categories', role: 'Supervisor' },
     { path: '/locations', labelKey: 'nav.locations', role: 'Supervisor' },
     { path: '/profile', labelKey: 'nav.profile' },
+    { path: '/system', labelKey: 'nav.systemStatus' },
     // Development builds only (same switch as the route in app.routes.ts).
     ...(typeof ngDevMode === 'undefined' || ngDevMode
       ? [{ path: '/dev/style-guide', labelKey: 'nav.styleGuide' }]

@@ -24,7 +24,7 @@ const ICONS: Record<Priority, TablerIcon> = {
   imports: [TablerIconComponent, TranslocoDirective],
   template: `
     <ng-container *transloco="let t">
-      <span class="label">{{ t('priority.label') }}</span>
+      <span class="label">{{ label() ?? t('priority.label') }}</span>
       <span class="value"
         ><tabler-icon [icon]="icon()" aria-hidden="true" />{{ t('priority.' + priority()) }}</span
       >
@@ -75,5 +75,7 @@ const ICONS: Record<Priority, TablerIcon> = {
 })
 export class PriorityIndicator {
   readonly priority = input.required<Priority>();
+  /** Overrides the "Priority" caption, e.g. "Suggested priority" before a Supervisor sets it. */
+  readonly label = input<string | null>(null);
   protected readonly icon = computed(() => ICONS[this.priority()]);
 }

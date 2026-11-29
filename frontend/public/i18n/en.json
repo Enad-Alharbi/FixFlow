@@ -22,7 +22,8 @@
     "users": "Users",
     "profile": "My profile",
     "categories": "Categories",
-    "locations": "Locations"
+    "locations": "Locations",
+    "requests": "Requests"
   },
   "status": {
     "submitted": "Submitted",
@@ -60,7 +61,9 @@
     "user": "User",
     "profile": "My profile",
     "categories": "Categories",
-    "locations": "Locations"
+    "locations": "Locations",
+    "requests": "Requests",
+    "newRequest": "Report a problem"
   },
   "passwordRules": {
     "length": "{{min}}–{{max}} characters",
@@ -134,14 +137,26 @@
     },
     "category": {
       "name_invalid": "Enter a name of up to 100 characters.",
-      "name_taken": "This category already exists."
+      "name_taken": "This category already exists.",
+      "in_use": "Requests use this category. Deactivate it instead."
     },
     "location": {
       "name_invalid": "Enter a name of up to 100 characters.",
       "name_taken": "This name is already used here.",
       "parent_invalid": "That place no longer exists. Reload the page.",
       "too_deep": "A room can't contain other places.",
-      "has_children": "Delete what is inside this place first."
+      "has_children": "Delete what is inside this place first.",
+      "in_use": "Requests point at this place. Deactivate it instead."
+    },
+    "request": {
+      "title_invalid": "Enter a title of 3 to 200 characters.",
+      "description_invalid": "Describe the problem (up to 4000 characters).",
+      "category_invalid": "Choose a category.",
+      "location_invalid": "This place can't be chosen any more. Choose another.",
+      "priority_invalid": "Choose a priority.",
+      "field_not_editable": "You can't change that on this request.",
+      "not_editable": "This request can't be changed any more.",
+      "invalid_transition": "This request can't do that in its current status."
     }
   },
   "pagination": {
@@ -310,6 +325,46 @@
         "3": "New room"
       },
       "empty": "No locations yet. Start with a building."
+    }
+  },
+  "requests": {
+    "title": "Requests",
+    "myTitle": "My requests",
+    "report": "Report a problem",
+    "search": "Search",
+    "searchHint": "A request number such as REQ-000012, or words from the title or description.",
+    "statusFilter": "Status",
+    "filter": {
+      "all": "All requests",
+      "open": "Open (not finished)"
+    },
+    "empty": "No requests yet. Report the first problem.",
+    "noMatches": "No requests match these filters.",
+    "noPlace": "No place given",
+    "removed": "(removed)",
+    "removedPerson": "Removed user",
+    "created": "{{number}} submitted.",
+    "fields": {
+      "title": "Title",
+      "description": "Description",
+      "category": "Category",
+      "place": "Place",
+      "requester": "Reported by",
+      "reported": "Reported",
+      "suggestedPriority": "Suggested priority"
+    },
+    "form": {
+      "title": "Report a problem",
+      "intro": "Say what is wrong and where. A supervisor reviews every request and sends a technician.",
+      "titleHint": "A short summary, e.g. \"Air conditioner not cooling\".",
+      "descriptionHint": "What happens, since when, and anything that helps the technician.",
+      "choose": "Choose…",
+      "noPlace": "Not specified",
+      "placeHint": "Pick the room if you can; a building or floor is fine too.",
+      "priorityHint": "How urgent it seems to you. Your supervisor sets the final priority.",
+      "noCategories": "There are no categories to choose from yet. Ask your supervisor to add them.",
+      "noCategoriesSupervisor": "Add at least one category first:",
+      "submit": "Submit request"
     }
   }
 }

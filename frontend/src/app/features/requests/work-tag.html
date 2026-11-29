@@ -1,0 +1,54 @@
+<div class="tag-frame" *transloco="let t">
+  <article class="tag" [attr.aria-labelledby]="titleId">
+    <span class="hole" aria-hidden="true"></span>
+    <div class="top">
+      <app-status-badge [status]="status()" />
+      <span class="number"
+        ><bdi>{{ number() }}</bdi></span
+      >
+    </div>
+    <h2 class="title" [id]="titleId">
+      @if (link(); as href) {
+        <a [routerLink]="href" dir="auto">{{ request().title }}</a>
+      } @else {
+        <bdi>{{ request().title }}</bdi>
+      }
+    </h2>
+    <p class="place">
+      <tabler-icon [icon]="icons.place" aria-hidden="true" />
+      @for (part of request().locationPath; track $index; let last = $last) {
+        <bdi>{{ part }}</bdi>
+        @if (!last) {
+          <tabler-icon class="icon-mirror sep" [icon]="icons.sep" aria-hidden="true" />
+        }
+      } @empty {
+        <span>{{ t('requests.noPlace') }}</span>
+      }
+    </p>
+    <div class="fields">
+      <div>
+        <span class="label">{{ t('requests.fields.category') }}</span>
+        <bdi class="value">{{ request().categoryName }}</bdi>
+      </div>
+      @if (showRequester()) {
+        <div>
+          <span class="label">{{ t('requests.fields.requester') }}</span>
+          <span class="value">
+            <bdi>{{ request().requester.displayName ?? t('requests.removedPerson') }}</bdi>
+            @if (request().requester.removed && request().requester.displayName) {
+              <span class="removed">{{ t('requests.removed') }}</span>
+            }
+          </span>
+        </div>
+      }
+      <app-priority
+        [priority]="priority()"
+        [label]="request().priority ? null : t('requests.fields.suggestedPriority')"
+      />
+      <div>
+        <span class="label">{{ t('requests.fields.reported') }}</span>
+        <span class="value date">{{ request().createdAt | localDate: 'date' }}</span>
+      </div>
+    </div>
+  </article>
+</div>

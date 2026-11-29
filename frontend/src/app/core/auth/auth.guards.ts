@@ -29,6 +29,13 @@ export function roleGuard(role: UserRole): CanActivateFn {
   };
 }
 
+/** Reporting a problem: Requesters and Supervisors (D2). */
+export const creatorGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const role = auth.user()?.role;
+  return role === 'Requester' || role === 'Supervisor' || inject(Router).parseUrl(auth.homeUrl());
+};
+
 /** The sign-in page is for signed-out visitors; a signed-in user goes to their app. */
 export const signedOutGuard: CanActivateFn = () => {
   const auth = inject(AuthService);

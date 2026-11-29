@@ -25,7 +25,10 @@ describe('Shell', () => {
               path: '',
               component: Shell,
               data: { plane: 'tenant' },
-              children: [{ path: '', component: Page }],
+              children: [
+                { path: '', component: Page },
+                { path: 'requests', component: Page },
+              ],
             },
           ],
           withComponentInputBinding(),
@@ -53,11 +56,11 @@ describe('Shell', () => {
   });
 
   it('marks the current page in the navigation for screen readers', async () => {
-    await open('/');
+    await open('/requests');
     const link = document.querySelector('app-shell .nav-link')!;
 
     expect(link.getAttribute('aria-current')).toBe('page');
-    expect(link.textContent?.trim()).toBe('System status');
+    expect(link.textContent?.trim()).toBe('Requests');
   });
 
   it('skip link moves focus to the main content', async () => {

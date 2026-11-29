@@ -1,0 +1,70 @@
+<ng-container *transloco="let t">
+  <header class="page-header">
+    <h1>{{ t(isSupervisor() ? 'requests.title' : 'requests.myTitle') }}</h1>
+    @if (canReport()) {
+      <a appButton variant="primary" routerLink="/requests/new">
+        <tabler-icon [icon]="icons.add" aria-hidden="true" />{{ t('requests.report') }}
+      </a>
+    }
+  </header>
+
+  <div class="filters" role="search">
+    <app-field [label]="t('requests.search')" [hint]="t('requests.searchHint')">
+      <input appInput type="search" [formControl]="searchBox" autocomplete="off" dir="auto" />
+    </app-field>
+    <app-field [label]="t('requests.statusFilter')">
+      <!-- [selected] per option: a [value] on the <select> is applied before the options exist. -->
+      <select appInput (change)="setStatus($any($event.target).value)">
+        @for (option of statusOptions; track option) {
+          <option [value]="option" [selected]="option === statusFilter()">
+            {{ t(optionKey(option)) }}
+          </option>
+        }
+      </select>
+    </app-field>
+  </div>
+
+  @if (requests.error(); as error) {
+    <p class="alert" role="alert">
+      {{ t(apiErrors.key(error)) }}
+      <button appButton type="button" (click)="requests.reload()">{{ t('common.retry') }}</button>
+    </p>
+  } @else if (!requests.isLoading() && requests.value()?.totalCount === 0) {
+    @if (filtered()) {
+      <app-empty-state [icon]="icons.search" [message]="t('requests.noMatches')" />
+    } @else {
+      <app-empty-state [icon]="icons.empty" [message]="t('requests.empty')">
+        @if (canReport()) {
+          <a appButton variant="primary" routerLink="/requests/new">{{ t('requests.report') }}</a>
+        }
+      </app-empty-state>
+    }
+  } @else {
+    <ul
+      class="stack"
+      [attr.aria-busy]="requests.isLoading()"
+      [attr.aria-label]="t('requests.title')"
+    >
+      @if (requests.isLoading() && !requests.hasValue()) {
+        @for (s of skeletons; track s) {
+          <li class="skeleton-tag" aria-hidden="true">
+            <span class="bar short"></span><span class="bar"></span><span class="bar mid"></span>
+          </li>
+        }
+      } @else {
+        @for (request of requests.value()?.items; track request.id) {
+          <li><app-work-tag [request]="request" [showRequester]="isSupervisor()" /></li>
+        }
+      }
+    </ul>
+
+    @if (requests.value(); as result) {
+      <app-pagination
+        [page]="result.page"
+        [pageSize]="result.pageSize"
+        [total]="result.totalCount"
+        (pageChange)="setPage($event)"
+      />
+    }
+  }
+</ng-container>

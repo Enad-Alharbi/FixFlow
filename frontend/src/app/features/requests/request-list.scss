@@ -1,0 +1,66 @@
+@use 'styles/breakpoints' as bp;
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); // shrink with the screen, not grow to the widest tag
+  gap: var(--space-5);
+}
+
+.filters {
+  display: grid;
+  gap: var(--space-4);
+
+  @include bp.from(md) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Loading: a tag-shaped skeleton, not a spinner (design-direction.md §7).
+.skeleton-tag {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  padding-inline-start: var(--space-11);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.bar {
+  display: block;
+  block-size: var(--space-4);
+  inline-size: 70%;
+  background: var(--color-skeleton);
+  animation-name: skeleton-pulse;
+  animation-duration: calc(var(--dur-slow) * 4);
+  animation-timing-function: var(--ease-out);
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+
+  &.short {
+    inline-size: 25%;
+  }
+
+  &.mid {
+    inline-size: 45%;
+  }
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation-name: none;
+  }
+}

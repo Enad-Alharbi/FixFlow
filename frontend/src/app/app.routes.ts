@@ -1,6 +1,6 @@
 import { Route, Routes } from '@angular/router';
 import { provideTranslocoScope } from '@jsverse/transloco';
-import { planeGuard, roleGuard, signedOutGuard } from './core/auth/auth.guards';
+import { creatorGuard, planeGuard, roleGuard, signedOutGuard } from './core/auth/auth.guards';
 
 // Feature strings live in public/i18n/system-status/ and load with this route (alias: systemStatus).
 const systemStatus: Route = {
@@ -74,8 +74,29 @@ export const routes: Routes = [
     data: { plane: 'tenant' },
     children: [
       ...devRoutes,
-      systemStatus,
+      // The tenant app opens on the requests (Phase 7).
+      { path: '', pathMatch: 'full', redirectTo: 'requests' },
+      { ...systemStatus, path: 'system' },
       profile,
+      {
+        path: 'requests',
+        children: [
+          {
+            path: '',
+            title: 'titles.requests',
+            loadComponent: () =>
+              import('./features/requests/request-list').then((m) => m.RequestList),
+          },
+          {
+            // Requesters and Supervisors report problems (D2); the API refuses Technicians too.
+            path: 'new',
+            title: 'titles.newRequest',
+            canActivate: [creatorGuard],
+            loadComponent: () =>
+              import('./features/requests/request-create').then((m) => m.RequestCreate),
+          },
+        ],
+      },
       // Supervisor reference data (Phase 6).
       {
         path: 'categories',

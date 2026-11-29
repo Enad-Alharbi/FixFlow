@@ -120,6 +120,11 @@
     </div>
   </section>
 
+  <section aria-labelledby="sg-work-tag">
+    <h2 id="sg-work-tag">{{ t('workTag') }}</h2>
+    <app-work-tag [request]="sampleRequest" />
+  </section>
+
   <section aria-labelledby="sg-empty">
     <h2 id="sg-empty">{{ t('emptyState') }}</h2>
     <app-empty-state [icon]="icons.tool" [message]="t('emptyMessage')">

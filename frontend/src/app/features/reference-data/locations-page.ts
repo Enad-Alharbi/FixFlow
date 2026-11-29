@@ -16,29 +16,16 @@ import { StateBadge } from '../../shared/ui/state-badge/state-badge';
 import { Toasts } from '../../shared/ui/toast/toast';
 import { NameForm } from './name-form';
 import { ReferenceActions } from './reference-actions';
-import { LocationItem, MANAGE_PARAMS, ReferenceApi, referenceUrl } from './reference.api';
+import {
+  LocationItem,
+  MANAGE_PARAMS,
+  ReferenceApi,
+  buildTree,
+  referenceUrl,
+} from './reference.api';
 
 /** Building = 1, floor = 2, room = 3 (D10). */
 export const MAX_DEPTH = 3;
-
-export interface LocationNode {
-  item: LocationItem;
-  depth: number;
-  children: LocationNode[];
-}
-
-/** Flat rows → tree, children sorted by name like the API's list. */
-export function buildTree(rows: LocationItem[]): LocationNode[] {
-  const byParent = new Map<string | null, LocationItem[]>();
-  for (const row of rows) byParent.set(row.parentId, [...(byParent.get(row.parentId) ?? []), row]);
-  const build = (parentId: string | null, depth: number): LocationNode[] =>
-    (byParent.get(parentId) ?? []).map((item) => ({
-      item,
-      depth,
-      children: build(item.id, depth + 1),
-    }));
-  return build(null, 1);
-}
 
 /**
  * Supervisor: the organization's places, as a tree of buildings, floors and rooms (CLAUDE.md §17, D10). Add a

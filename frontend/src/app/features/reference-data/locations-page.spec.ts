@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideTestTranslations } from '../../core/i18n/testing';
-import { LocationsPage, buildTree } from './locations-page';
-import { LocationItem, referenceUrl } from './reference.api';
+import { LocationsPage } from './locations-page';
+import { LocationItem, buildTree, referenceUrl } from './reference.api';
 
 const row = (id: string, parentId: string | null, name = id): LocationItem => ({
   id,
