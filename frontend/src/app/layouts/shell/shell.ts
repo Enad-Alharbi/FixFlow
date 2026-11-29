@@ -25,6 +25,8 @@ const NAV: Record<Plane, NavItem[]> = {
   tenant: [
     { path: '/', labelKey: 'nav.systemStatus', exact: true },
     { path: '/users', labelKey: 'nav.users', role: 'Supervisor' },
+    { path: '/categories', labelKey: 'nav.categories', role: 'Supervisor' },
+    { path: '/locations', labelKey: 'nav.locations', role: 'Supervisor' },
     { path: '/profile', labelKey: 'nav.profile' },
     // Development builds only (same switch as the route in app.routes.ts).
     ...(typeof ngDevMode === 'undefined' || ngDevMode

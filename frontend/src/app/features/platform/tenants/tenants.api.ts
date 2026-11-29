@@ -61,7 +61,12 @@ export class TenantsApi {
   private readonly http = inject(HttpClient);
 
   create(
-    settings: TenantSettings & { code: string; firstSupervisor: NewUser },
+    settings: TenantSettings & {
+      code: string;
+      firstSupervisor: NewUser;
+      /** The starter categories in the tenant's language (on by default in the API too). */
+      addDefaultCategories: boolean;
+    },
   ): Promise<TenantDetails> {
     return firstValueFrom(this.http.post<TenantDetails>(TENANTS_URL, settings));
   }

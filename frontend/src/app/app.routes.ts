@@ -76,6 +76,21 @@ export const routes: Routes = [
       ...devRoutes,
       systemStatus,
       profile,
+      // Supervisor reference data (Phase 6).
+      {
+        path: 'categories',
+        title: 'titles.categories',
+        canActivate: [roleGuard('Supervisor')],
+        loadComponent: () =>
+          import('./features/reference-data/categories-page').then((m) => m.CategoriesPage),
+      },
+      {
+        path: 'locations',
+        title: 'titles.locations',
+        canActivate: [roleGuard('Supervisor')],
+        loadComponent: () =>
+          import('./features/reference-data/locations-page').then((m) => m.LocationsPage),
+      },
       // Supervisor user management: the Control Panel's user screens, pointed at api/users (Phase 5).
       {
         path: 'users',

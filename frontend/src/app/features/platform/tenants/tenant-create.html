@@ -29,6 +29,13 @@
         [serverCodes]="tenantCodes()"
         [submitted]="submitted()"
       />
+      <label class="check">
+        <input type="checkbox" [formControl]="defaultCategories" />
+        <span>
+          {{ t('platform.tenants.defaultCategories') }}
+          <span class="check-hint">{{ t('platform.tenants.defaultCategoriesHint') }}</span>
+        </span>
+      </label>
     </section>
 
     <section class="panel" aria-labelledby="supervisor-section">

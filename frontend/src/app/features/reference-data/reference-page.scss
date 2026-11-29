@@ -1,0 +1,87 @@
+@use 'styles/breakpoints' as bp;
+
+// Shared by the Categories and Locations pages: a list of named rows with actions, the same rhythm as the tables.
+:host {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// The outer list is the bordered sheet; nested levels (locations) sit inside it.
+:host > .rows,
+:host > div > .rows {
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: var(--border-width) solid var(--color-border-soft);
+}
+
+.name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font-weight: var(--fw-semibold);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.grow {
+  flex: 1 1 100%;
+}
+
+// Inactive rows stay readable (the badge says why); only the name is quieted.
+.inactive > .row .name bdi,
+.row.inactive .name bdi {
+  color: var(--color-text-muted);
+}
+
+// ---- Locations ----
+
+// "Building", "Floor", "Room": a small caption before the name.
+.level {
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+// Each level below a place is indented with a rule down its start edge: the paper-trail look of the timeline.
+.tree .tree {
+  margin-inline-start: var(--space-5);
+  border-inline-start: var(--border-width) solid var(--color-border);
+
+  @include bp.from(md) {
+    margin-inline-start: var(--space-7);
+  }
+}
+
+.adding {
+  background: var(--color-page);
+}

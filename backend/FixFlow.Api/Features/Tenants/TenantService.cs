@@ -1,16 +1,19 @@
 using System.Linq.Expressions;
 using System.Text.RegularExpressions;
 using FixFlow.Api.Features.Auth;
+using FixFlow.Api.Features.Categories;
 using FixFlow.Api.Features.Platform;
 using FixFlow.Api.Features.Users;
 using FixFlow.Api.Infrastructure.Data;
 using FixFlow.Api.Infrastructure.Http;
+using FixFlow.Api.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace FixFlow.Api.Features.Tenants;
 
 public partial class TenantService(
-    FixFlowDbContext db, IUserManagementService userManagement, IPlatformAudit audit, IAccessStatus access, TimeProvider time)
+    FixFlowDbContext db, IUserManagementService userManagement, IPlatformAudit audit, IAccessStatus access, TimeProvider time,
+    ITenantContext tenantContext)
     : ITenantService
 {
     /// <summary>The tenant lifecycle (CLAUDE.md §9.4), in one place: which statuses each action may start from.</summary>
@@ -105,6 +108,16 @@ public partial class TenantService(
                 await transaction.RollbackAsync(cancellationToken); // no tenant without its Supervisor
                 db.ChangeTracker.Clear();
                 return Prefixed(supervisor.Error!, "firstSupervisor");
+            }
+
+            if (request.AddDefaultCategories)
+            {
+                // Categories are tenant-owned, and the admin's request has no tenant of its own: name the new one,
+                // so the stamping interceptor accepts these rows. Last step, so nothing above runs as that tenant.
+                tenantContext.Use(tenant.Id);
+                db.Categories.AddRange(DefaultCategories.For(tenant.DefaultLanguage)
+                    .Select(name => new Category { Name = name, CreatedAt = now }));
+                await db.SaveChangesAsync(cancellationToken);
             }
 
             await transaction.CommitAsync(cancellationToken);

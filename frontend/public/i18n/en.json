@@ -20,7 +20,9 @@
     "tenants": "Tenants",
     "dashboard": "Dashboard",
     "users": "Users",
-    "profile": "My profile"
+    "profile": "My profile",
+    "categories": "Categories",
+    "locations": "Locations"
   },
   "status": {
     "submitted": "Submitted",
@@ -56,7 +58,9 @@
     "users": "Users",
     "deletedUsers": "Deleted users",
     "user": "User",
-    "profile": "My profile"
+    "profile": "My profile",
+    "categories": "Categories",
+    "locations": "Locations"
   },
   "passwordRules": {
     "length": "{{min}}–{{max}} characters",
@@ -127,6 +131,17 @@
     },
     "resource": {
       "not_found": "This item doesn't exist or was removed."
+    },
+    "category": {
+      "name_invalid": "Enter a name of up to 100 characters.",
+      "name_taken": "This category already exists."
+    },
+    "location": {
+      "name_invalid": "Enter a name of up to 100 characters.",
+      "name_taken": "This name is already used here.",
+      "parent_invalid": "That place no longer exists. Reload the page.",
+      "too_deep": "A room can't contain other places.",
+      "has_children": "Delete what is inside this place first."
     }
   },
   "pagination": {
@@ -250,6 +265,51 @@
       "show": "Show passwords",
       "submit": "Change password",
       "done": "Password changed. You were signed out on your other devices."
+    }
+  },
+  "reference": {
+    "name": "Name",
+    "add": "Add",
+    "save": "Save",
+    "rename": "Rename",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "inactive": "Inactive",
+    "added": "{{name}} added.",
+    "saved": "Saved.",
+    "deactivated": "{{name}} can't be chosen for new requests now.",
+    "reactivated": "{{name}} can be chosen again.",
+    "deleted": "{{name}} deleted.",
+    "deleteConfirm": {
+      "title": "Delete {{name}}?",
+      "message": "Use this for mistakes. If it's simply no longer used, deactivate it instead: past requests keep it."
+    },
+    "categories": {
+      "title": "Categories",
+      "intro": "The kinds of work your organization handles. People choose one when they report a problem.",
+      "new": "New category",
+      "empty": "No categories yet. Add the first one above."
+    },
+    "locations": {
+      "title": "Locations",
+      "intro": "Your buildings, their floors and rooms. A request can point at a building, a floor or a room. Deactivating a place also hides everything inside it.",
+      "levels": {
+        "1": "Building",
+        "2": "Floor",
+        "3": "Room"
+      },
+      "add": {
+        "1": "Add building",
+        "2": "Add floor",
+        "3": "Add room"
+      },
+      "new": {
+        "1": "New building",
+        "2": "New floor",
+        "3": "New room"
+      },
+      "empty": "No locations yet. Start with a building."
     }
   }
 }

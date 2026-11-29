@@ -1,0 +1,116 @@
+<ng-container *transloco="let t">
+  <header class="intro">
+    <h1>{{ t('reference.locations.title') }}</h1>
+    <p class="muted">{{ t('reference.locations.intro') }}</p>
+  </header>
+
+  <section class="panel" [attr.aria-label]="t('reference.locations.add.1')">
+    <app-name-form
+      [label]="t('reference.locations.new.1')"
+      [submitLabel]="t('reference.locations.add.1')"
+      [cancellable]="false"
+      [action]="addBuilding"
+    />
+  </section>
+
+  <div role="alert">
+    @if (actions.errorKey(); as key) {
+      <p class="alert">
+        <tabler-icon [icon]="icons.alert" aria-hidden="true" /><span>{{ t(key) }}</span>
+      </p>
+    }
+  </div>
+
+  @if (locations.error(); as error) {
+    <p class="alert" role="alert">
+      {{ t(apiErrors.key(error)) }}
+      <button appButton type="button" (click)="reload()">{{ t('common.retry') }}</button>
+    </p>
+  } @else if (locations.hasValue() && tree().length === 0) {
+    <app-empty-state [icon]="icons.empty" [message]="t('reference.locations.empty')" />
+  } @else {
+    <div [attr.aria-busy]="locations.isLoading()">
+      <ng-container *ngTemplateOutlet="branch; context: { $implicit: tree() }" />
+    </div>
+  }
+
+  <!-- One level of the tree; it renders itself for the level below. A nested list, so screen readers hear the depth. -->
+  <ng-template #branch let-nodes>
+    <ul class="rows tree">
+      @for (node of nodes; track node.item.id) {
+        @let item = node.item;
+        <li [class.inactive]="!item.isActive">
+          <div class="row">
+            @if (editing() === item.id) {
+              <app-name-form
+                class="grow"
+                [label]="t('reference.name')"
+                [submitLabel]="t('reference.save')"
+                [value]="item.name"
+                [action]="rename(item)"
+                (cancelled)="editing.set(null)"
+              />
+            } @else {
+              <span class="name">
+                <span class="level">{{ t('reference.locations.levels.' + node.depth) }}</span>
+                <bdi>{{ item.name }}</bdi>
+                @if (!item.isActive) {
+                  <app-state-badge tone="off" [icon]="icons.off">{{
+                    t('reference.inactive')
+                  }}</app-state-badge>
+                }
+              </span>
+              <span class="row-actions">
+                @if (node.depth < maxDepth) {
+                  <button appButton variant="ghost" type="button" (click)="addingTo.set(item.id)">
+                    <tabler-icon [icon]="icons.add" aria-hidden="true" />{{
+                      t('reference.locations.add.' + (node.depth + 1))
+                    }}
+                  </button>
+                }
+                <button appButton variant="ghost" type="button" (click)="editing.set(item.id)">
+                  {{ t('reference.rename') }}
+                </button>
+                <button
+                  appButton
+                  variant="ghost"
+                  type="button"
+                  [loading]="actions.busy() === item.id"
+                  (click)="actions.setActive('locations', item, !item.isActive, reload)"
+                >
+                  {{ t(item.isActive ? 'reference.deactivate' : 'reference.reactivate') }}
+                </button>
+                <!-- Only an empty place can be deleted (the API refuses the rest with location.has_children). -->
+                @if (node.children.length === 0) {
+                  <button
+                    appButton
+                    variant="ghost"
+                    type="button"
+                    (click)="actions.remove('locations', item, reload)"
+                  >
+                    {{ t('reference.delete') }}
+                  </button>
+                }
+              </span>
+            }
+          </div>
+
+          @if (addingTo() === item.id) {
+            <div class="row adding">
+              <app-name-form
+                class="grow"
+                [label]="t('reference.locations.new.' + (node.depth + 1))"
+                [submitLabel]="t('reference.add')"
+                [action]="addInside(item)"
+                (cancelled)="addingTo.set(null)"
+              />
+            </div>
+          }
+          @if (node.children.length > 0) {
+            <ng-container *ngTemplateOutlet="branch; context: { $implicit: node.children }" />
+          }
+        </li>
+      }
+    </ul>
+  </ng-template>
+</ng-container>

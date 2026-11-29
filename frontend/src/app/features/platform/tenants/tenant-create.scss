@@ -21,3 +21,24 @@ form {
   justify-content: flex-end;
   gap: var(--space-3);
 }
+
+// A native checkbox in the accent colour; the label text is the click target too.
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+
+  input {
+    inline-size: var(--space-5);
+    block-size: var(--space-5);
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+}
+
+.check-hint {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--fs-sm);
+}

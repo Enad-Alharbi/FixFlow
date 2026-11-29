@@ -1,4 +1,7 @@
+using FixFlow.Api.Features.Categories;
+using FixFlow.Api.Features.Locations;
 using FixFlow.Api.Features.Tenants;
+using FixFlow.Api.Infrastructure.Tenancy;
 using FixFlow.Api.Features.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -69,9 +72,43 @@ public static class DevSeeder
                     TenantId = tenant.Id, UserName = user.UserName, Email = $"{user.UserName}@{demo.Domain}",
                     DisplayName = user.DisplayName, Role = user.Role,
                 }, demoPassword);
+
+            await SeedReferenceDataAsync(services, tenant, now);
         }
 
         logger.LogInformation("Demo data ready: admin + {Count} tenants (acme, nahda).", Tenants.Length);
+    }
+
+    /// <summary>
+    /// The default categories and a small location tree, once per tenant. A scope of its own per tenant: tenant-owned
+    /// rows need that tenant as the current one, and one scope never switches tenants.
+    /// </summary>
+    private static async Task SeedReferenceDataAsync(IServiceProvider services, Tenant tenant, DateTimeOffset now)
+    {
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Use(tenant.Id);
+        var db = scope.ServiceProvider.GetRequiredService<FixFlowDbContext>();
+        if (await db.Categories.AnyAsync() || await db.Locations.AnyAsync()) return;
+
+        db.Categories.AddRange(DefaultCategories.For(tenant.DefaultLanguage).Select(name => new Category { Name = name, CreatedAt = now }));
+
+        var arabic = tenant.DefaultLanguage == "ar";
+        foreach (var buildingName in arabic ? new[] { "المبنى الرئيسي", "مبنى الإدارة" } : ["Main building", "Admin block"])
+        {
+            var building = new Location { Name = buildingName, CreatedAt = now };
+            db.Locations.Add(building);
+            for (var floor = 1; floor <= 2; floor++)
+            {
+                var floorRow = new Location { Name = arabic ? $"الطابق {floor}" : $"Floor {floor}", Parent = building, CreatedAt = now };
+                db.Locations.Add(floorRow);
+                for (var room = 1; room <= 2; room++)
+                    db.Locations.Add(new Location
+                    {
+                        Name = arabic ? $"غرفة {floor}0{room}" : $"Room {floor}0{room}", Parent = floorRow, CreatedAt = now,
+                    });
+            }
+        }
+        await db.SaveChangesAsync();
     }
 
     private static async Task EnsureUserAsync(UserManager<ApplicationUser> users, ApplicationUser user, string password)

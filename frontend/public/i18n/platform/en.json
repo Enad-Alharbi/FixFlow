@@ -78,7 +78,9 @@
         "button": "Unarchive as suspended",
         "done": "{{name}} is unarchived and suspended."
       }
-    }
+    },
+    "defaultCategories": "Add the default categories",
+    "defaultCategoriesHint": "Air conditioning, Electrical, Plumbing and five more, in the organization's language. Its supervisors can change them later."
   },
   "dashboard": {
     "title": "Dashboard",

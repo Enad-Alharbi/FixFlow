@@ -48,6 +48,7 @@ export class TenantCreate {
   });
   protected readonly settings = createTenantSettingsForm();
   protected readonly supervisor = createUserForm('Supervisor');
+  protected readonly defaultCategories = new FormControl(true, { nonNullable: true });
 
   protected readonly submitted = signal(false);
   protected readonly saving = signal(false);
@@ -81,6 +82,7 @@ export class TenantCreate {
         ...this.settings.getRawValue(),
         code: this.code.value.trim(),
         firstSupervisor: { ...this.supervisor.getRawValue(), role: 'Supervisor' },
+        addDefaultCategories: this.defaultCategories.value,
       });
       this.toasts.show('platform.tenants.created', { name: tenant.name });
       await this.router.navigate(['/platform/tenants', tenant.id]);

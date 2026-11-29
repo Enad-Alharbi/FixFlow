@@ -19,7 +19,9 @@ public record TenantDetails(
 public record CreateTenantRequest(
     string? Name, string? Code, string? DefaultLanguage, string? TimeZone,
     string? ContactName, string? ContactEmail, string? ContactPhone,
-    CreateUserRequest? FirstSupervisor);
+    CreateUserRequest? FirstSupervisor,
+    // The starter category set in the tenant's language (CLAUDE.md §17). On unless the admin unticks it.
+    bool AddDefaultCategories = true);
 
 /// <summary>Editable settings. The code is fixed at creation (Phase 4 decision 3).</summary>
 public record UpdateTenantRequest(
