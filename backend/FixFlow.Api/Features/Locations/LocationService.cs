@@ -16,7 +16,7 @@ public interface ILocationService
     Task<Result<LocationItem>> CreateAsync(SaveLocationRequest request, CancellationToken cancellationToken);
     Task<Result<LocationItem>> RenameAsync(Guid id, SaveLocationRequest request, CancellationToken cancellationToken);
     Task<Result<LocationItem>> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken);
-    /// <summary>Only a place with nothing under it (409 location.has_children).</summary>
+    /// <summary>Only a place with nothing under it (409 location.has_children) that no request points at (409 location.in_use).</summary>
     Task<Result<bool>> DeleteAsync(Guid id, CancellationToken cancellationToken);
 }
 
@@ -66,15 +66,23 @@ public class LocationService(FixFlowDbContext db, TimeProvider time) : ILocation
         return ToItem(location);
     }
 
-    /// <summary>Requests arrive in Phase 7, which also refuses a place they reference (409 location.in_use).</summary>
     public async Task<Result<bool>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         var location = await db.Locations.SingleOrDefaultAsync(l => l.Id == id, cancellationToken);
         if (location is null) return ServiceError.NotFound();
         if (await db.Locations.AnyAsync(l => l.ParentId == id, cancellationToken))
             return ServiceError.Conflict("location.has_children");
+        if (await db.MaintenanceRequests.AnyAsync(r => r.LocationId == id, cancellationToken))
+            return ServiceError.Conflict("location.in_use"); // past requests keep their place (D25): deactivate it instead
         db.Locations.Remove(location);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (DbErrors.IsForeignKeyViolation(e))
+        {
+            return ServiceError.Conflict("location.in_use");
+        }
         return true;
     }
 

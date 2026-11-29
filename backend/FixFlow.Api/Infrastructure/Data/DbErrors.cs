@@ -10,4 +10,7 @@ public static class DbErrors
     /// race where two requests add the same name at the same moment.
     /// </summary>
     public static bool IsUniqueViolation(DbUpdateException e) => e.InnerException is SqlException { Number: 2601 or 2627 };
+
+    /// <summary>A foreign key refused the row (SQL Server 547): the referenced row was deleted, or is still referenced.</summary>
+    public static bool IsForeignKeyViolation(DbUpdateException e) => e.InnerException is SqlException { Number: 547 };
 }

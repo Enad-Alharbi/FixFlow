@@ -59,8 +59,19 @@ public class CategoryService(FixFlowDbContext db, TimeProvider time) : ICategory
     {
         var category = await db.Categories.SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (category is null) return ServiceError.NotFound();
+        // Requests keep their category (D25): deactivate it instead. The foreign key refuses it too, if a request
+        // arrives between this check and the delete.
+        if (await db.MaintenanceRequests.AnyAsync(r => r.CategoryId == id, cancellationToken))
+            return ServiceError.Conflict("category.in_use");
         db.Categories.Remove(category);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (DbErrors.IsForeignKeyViolation(e))
+        {
+            return ServiceError.Conflict("category.in_use");
+        }
         return true;
     }
 

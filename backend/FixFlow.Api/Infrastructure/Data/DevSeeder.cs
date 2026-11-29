@@ -1,5 +1,6 @@
 using FixFlow.Api.Features.Categories;
 using FixFlow.Api.Features.Locations;
+using FixFlow.Api.Features.Requests;
 using FixFlow.Api.Features.Tenants;
 using FixFlow.Api.Infrastructure.Tenancy;
 using FixFlow.Api.Features.Users;
@@ -74,6 +75,7 @@ public static class DevSeeder
                 }, demoPassword);
 
             await SeedReferenceDataAsync(services, tenant, now);
+            await SeedRequestsAsync(services, tenant, demo, now);
         }
 
         logger.LogInformation("Demo data ready: admin + {Count} tenants (acme, nahda).", Tenants.Length);
@@ -107,6 +109,48 @@ public static class DevSeeder
                         Name = arabic ? $"غرفة {floor}0{room}" : $"Room {floor}0{room}", Parent = floorRow, CreatedAt = now,
                     });
             }
+        }
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>A few requests from the demo requester, so the request screens have something to show.</summary>
+    private static async Task SeedRequestsAsync(IServiceProvider services, Tenant tenant, DemoTenant demo, DateTimeOffset now)
+    {
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Use(tenant.Id);
+        var db = scope.ServiceProvider.GetRequiredService<FixFlowDbContext>();
+        if (await db.MaintenanceRequests.AnyAsync()) return;
+
+        var requesterName = demo.Users.Single(u => u.Role == UserRole.Requester).UserName;
+        var requesterId = await db.Users.Where(u => u.UserName == requesterName).Select(u => u.Id).SingleAsync();
+        var categories = await db.Categories.OrderBy(c => c.Name).Select(c => c.Id).ToListAsync();
+        var rooms = await db.Locations.Where(l => l.Parent != null && l.Parent.Parent != null).OrderBy(l => l.Name)
+            .Select(l => l.Id).ToListAsync();
+
+        var arabic = tenant.DefaultLanguage == "ar";
+        (string Title, string Description, RequestPriority Priority)[] samples = arabic
+            ?
+            [
+                ("المكيف لا يبرد", "المكيف يعمل لكن الهواء حار منذ الصباح.", RequestPriority.High),
+                ("تسريب مياه تحت المغسلة", "تتجمع المياه على الأرض بعد كل استخدام.", RequestPriority.Medium),
+                ("مقبس كهرباء لا يعمل", "المقبس بجوار السبورة لا يشحن الأجهزة.", RequestPriority.Low),
+            ]
+            :
+            [
+                ("Air conditioner not cooling", "It runs, but the air has been warm since this morning.", RequestPriority.High),
+                ("Water leak under the sink", "Water pools on the floor after every use.", RequestPriority.Medium),
+                ("Power socket dead", "The socket next to the whiteboard doesn't charge anything.", RequestPriority.Low),
+            ];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var request = new MaintenanceRequest
+            {
+                Title = "", Description = "", Number = i + 1, RequesterId = requesterId,
+                CategoryId = categories[i % categories.Count], LocationId = rooms.Count > 0 ? rooms[i % rooms.Count] : null,
+                SuggestedPriority = samples[i].Priority, CreatedAt = now.AddHours(i - samples.Length), UpdatedAt = now,
+            };
+            request.SetText(samples[i].Title, samples[i].Description);
+            db.MaintenanceRequests.Add(request); // numbered directly: the seeder runs alone at startup
         }
         await db.SaveChangesAsync();
     }

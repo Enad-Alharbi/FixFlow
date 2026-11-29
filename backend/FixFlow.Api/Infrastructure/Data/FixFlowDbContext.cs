@@ -3,6 +3,7 @@ using FixFlow.Api.Features.Auth;
 using FixFlow.Api.Features.Categories;
 using FixFlow.Api.Features.Locations;
 using FixFlow.Api.Features.Platform;
+using FixFlow.Api.Features.Requests;
 using FixFlow.Api.Features.Tenants;
 using FixFlow.Api.Features.Users;
 using FixFlow.Api.Infrastructure.Tenancy;
@@ -32,6 +33,7 @@ public class FixFlowDbContext : IdentityUserContext<ApplicationUser, Guid>
     public DbSet<PlatformAuditEntry> PlatformAuditEntries => Set<PlatformAuditEntry>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Location> Locations => Set<Location>();
+    public DbSet<MaintenanceRequest> MaintenanceRequests => Set<MaintenanceRequest>();
 
     // EF reads this per query (as a SQL parameter), so one cached model serves every tenant.
     // Throws when there is no tenant, so a filtered query can never silently return all tenants' rows.

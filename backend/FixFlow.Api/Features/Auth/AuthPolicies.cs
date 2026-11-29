@@ -14,6 +14,8 @@ public static class AuthPolicies
     public const string TenantMember = nameof(TenantMember);
     public const string TenantSupervisor = nameof(TenantSupervisor);
     public const string TenantTechnician = nameof(TenantTechnician);
+    /// <summary>Who may report a problem: Requesters and Supervisors (D2). Technicians work on requests, they don't file them.</summary>
+    public const string RequestCreator = nameof(RequestCreator);
 
     public static void Add(AuthorizationBuilder auth) => auth
         // Secure by default: every endpoint needs a signed-in user unless it says AllowAnonymous.
@@ -22,5 +24,7 @@ public static class AuthPolicies
         .AddPolicy(TenantMember, p => p.RequireClaim(FixFlowClaims.TenantId)
             .RequireClaim(FixFlowClaims.Role, nameof(UserRole.Requester), nameof(UserRole.Technician), nameof(UserRole.Supervisor)))
         .AddPolicy(TenantSupervisor, p => p.RequireClaim(FixFlowClaims.TenantId).RequireClaim(FixFlowClaims.Role, nameof(UserRole.Supervisor)))
-        .AddPolicy(TenantTechnician, p => p.RequireClaim(FixFlowClaims.TenantId).RequireClaim(FixFlowClaims.Role, nameof(UserRole.Technician)));
+        .AddPolicy(TenantTechnician, p => p.RequireClaim(FixFlowClaims.TenantId).RequireClaim(FixFlowClaims.Role, nameof(UserRole.Technician)))
+        .AddPolicy(RequestCreator, p => p.RequireClaim(FixFlowClaims.TenantId)
+            .RequireClaim(FixFlowClaims.Role, nameof(UserRole.Requester), nameof(UserRole.Supervisor)));
 }

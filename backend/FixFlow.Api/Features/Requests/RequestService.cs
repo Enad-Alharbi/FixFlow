@@ -1,0 +1,264 @@
+using System.Linq.Expressions;
+using System.Text.RegularExpressions;
+using FixFlow.Api.Features.Users;
+using FixFlow.Api.Infrastructure.Data;
+using FixFlow.Api.Infrastructure.Http;
+using FixFlow.Api.Infrastructure.Tenancy;
+using Microsoft.EntityFrameworkCore;
+
+namespace FixFlow.Api.Features.Requests;
+
+public interface IRequestService
+{
+    /// <summary>Newest first. A Requester sees their own, a Supervisor all of the tenant's (requirements §4).</summary>
+    Task<PagedResult<RequestListItem>> ListAsync(RequestActor actor, RequestQuery query, CancellationToken cancellationToken);
+    /// <summary>404 when the caller may not see it, whether or not it exists.</summary>
+    Task<Result<RequestDetails>> GetAsync(RequestActor actor, Guid id, CancellationToken cancellationToken);
+    Task<Result<RequestDetails>> CreateAsync(RequestActor actor, CreateRequestRequest request, CancellationToken cancellationToken);
+    Task<Result<RequestDetails>> UpdateAsync(RequestActor actor, Guid id, UpdateRequestRequest request, CancellationToken cancellationToken);
+    /// <summary>The owner, while Submitted (D4); otherwise 409 request.invalid_transition.</summary>
+    Task<Result<RequestDetails>> CancelAsync(RequestActor actor, Guid id, CancellationToken cancellationToken);
+}
+
+public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, TimeProvider time) : IRequestService
+{
+    // "REQ-000123", "req123", "123": the request number. Anything else is searched as text.
+    [GeneratedRegex(@"^(?:req-?)?0*(\d{1,9})$", RegexOptions.IgnoreCase)]
+    private static partial Regex NumberFormat();
+
+    public async Task<PagedResult<RequestListItem>> ListAsync(RequestActor actor, RequestQuery query, CancellationToken cancellationToken)
+    {
+        var requests = Visible(actor).AsNoTracking();
+        if (query.Status is { Length: > 0 } statuses) requests = requests.Where(r => statuses.Contains(r.Status));
+        if (query.Search?.Trim() is { Length: > 0 } search)
+        {
+            int? number = NumberFormat().Match(search) is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
+            var text = SearchText.Normalize(search);
+            requests = requests.Where(r => (number != null && r.Number == number) || r.SearchText.Contains(text));
+        }
+
+        var (page, pageSize) = PagedResult<RequestListItem>.Clamp(query.Page, query.PageSize);
+        var total = await requests.CountAsync(cancellationToken);
+        var rows = await requests.OrderByDescending(r => r.Number) // numbers only grow, so this is "newest first"
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(ToRawRow).ToListAsync(cancellationToken);
+        return new PagedResult<RequestListItem>(rows.Select(FromRaw).Select(r => new RequestListItem(
+            r.Id, r.Number, r.Title, r.Status, r.SuggestedPriority, r.Priority, r.CategoryName, r.LocationPath,
+            r.Requester, r.CreatedAt, r.UpdatedAt)).ToList(), page, pageSize, total);
+    }
+
+    public async Task<Result<RequestDetails>> GetAsync(RequestActor actor, Guid id, CancellationToken cancellationToken) =>
+        await Visible(actor).AsNoTracking().Where(r => r.Id == id).Select(ToRawRow).SingleOrDefaultAsync(cancellationToken) is { } row
+            ? ToDetails(actor, FromRaw(row))
+            : ServiceError.NotFound();
+
+    public async Task<Result<RequestDetails>> CreateAsync(RequestActor actor, CreateRequestRequest request, CancellationToken cancellationToken)
+    {
+        var errors = new FieldErrors();
+        var (title, description) = ValidateText(request.Title, request.Description, errors);
+        if (request.SuggestedPriority is not { } priority || !Enum.IsDefined(priority))
+            errors.Add("suggestedPriority", "request.priority_invalid");
+        if (request.CategoryId is not { } categoryId || !await CategoryUsableAsync(categoryId, cancellationToken))
+            errors.Add("categoryId", "request.category_invalid");
+        if (request.LocationId is { } locationId && !await LocationUsableAsync(locationId, cancellationToken))
+            errors.Add("locationId", "request.location_invalid");
+        if (errors.Any) return errors.ToError();
+
+        var tenantId = tenant.TenantId;
+        var now = time.GetUtcNow();
+        var strategy = db.Database.CreateExecutionStrategy();
+        var id = await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear(); // a retry starts from the database
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            // The tenant's row lock makes two requests created at the same instant take turns, so they never pick the
+            // same next number. A lock, not a counter column: updating Tenants would bump its rowversion and make the
+            // admin's open edit form fail with a conflict.
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM Tenants WITH (UPDLOCK, HOLDLOCK) WHERE Id = {tenantId}", cancellationToken);
+            var number = (await db.MaintenanceRequests.MaxAsync(r => (int?)r.Number, cancellationToken) ?? 0) + 1;
+
+            var created = new MaintenanceRequest
+            {
+                Title = "", Description = "", Number = number, RequesterId = actor.UserId,
+                CategoryId = request.CategoryId!.Value, LocationId = request.LocationId,
+                SuggestedPriority = request.SuggestedPriority!.Value,
+                // A Supervisor reporting a problem is the one who decides its priority anyway.
+                Priority = actor.Role == UserRole.Supervisor ? request.SuggestedPriority : null,
+                CreatedAt = now, UpdatedAt = now,
+            };
+            created.SetText(title, description);
+            db.MaintenanceRequests.Add(created);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return created.Id;
+        });
+        return await GetAsync(actor, id, cancellationToken);
+    }
+
+    public async Task<Result<RequestDetails>> UpdateAsync(
+        RequestActor actor, Guid id, UpdateRequestRequest request, CancellationToken cancellationToken)
+    {
+        var entity = await Visible(actor).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        if (entity is null) return ServiceError.NotFound();
+
+        var actions = ActionsFor(actor, entity.RequesterId, entity.Status);
+        var canEdit = actions.Contains(RequestActions.Edit);
+        var canTriage = actions.Contains(RequestActions.Triage);
+        if (!canEdit && !canTriage) return ServiceError.Conflict("request.not_editable");
+
+        // Version first: a stale form carries old values for fields someone else changed, which would otherwise look
+        // like a field this caller may not edit.
+        var rowVersion = DecodeRowVersion(request.RowVersion);
+        if (rowVersion is null) return new FieldErrors().Add("rowVersion", "validation.required").ToError();
+        if (!rowVersion.AsSpan().SequenceEqual(entity.RowVersion)) return ServiceError.Concurrency();
+
+        var title = request.Title?.Trim() ?? "";
+        var description = request.Description?.Trim() ?? "";
+        var detailsChanged = title != entity.Title || description != entity.Description
+            || request.SuggestedPriority != entity.SuggestedPriority;
+        if ((detailsChanged && !canEdit) || (request.Priority != entity.Priority && !canTriage))
+            return new ServiceError(StatusCodes.Status403Forbidden, "request.field_not_editable");
+
+        var errors = new FieldErrors();
+        if (canEdit)
+        {
+            ValidateText(request.Title, request.Description, errors);
+            if (request.SuggestedPriority is not { } suggested || !Enum.IsDefined(suggested))
+                errors.Add("suggestedPriority", "request.priority_invalid");
+        }
+        if (request.Priority is { } final && !Enum.IsDefined(final)) errors.Add("priority", "request.priority_invalid");
+        // Only a changed category or place must be usable: one that was deactivated later stays on the request (D25).
+        if (request.CategoryId != entity.CategoryId
+            && (request.CategoryId is not { } categoryId || !await CategoryUsableAsync(categoryId, cancellationToken)))
+            errors.Add("categoryId", "request.category_invalid");
+        if (request.LocationId != entity.LocationId
+            && request.LocationId is { } locationId && !await LocationUsableAsync(locationId, cancellationToken))
+            errors.Add("locationId", "request.location_invalid");
+        if (errors.Any) return errors.ToError();
+
+        if (canEdit)
+        {
+            entity.SetText(title, description);
+            entity.SuggestedPriority = request.SuggestedPriority!.Value;
+        }
+        entity.Priority = request.Priority;
+        entity.CategoryId = request.CategoryId!.Value;
+        entity.LocationId = request.LocationId;
+        return await SaveAsync(actor, entity, rowVersion, cancellationToken);
+    }
+
+    public async Task<Result<RequestDetails>> CancelAsync(RequestActor actor, Guid id, CancellationToken cancellationToken)
+    {
+        var entity = await Visible(actor).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        if (entity is null) return ServiceError.NotFound();
+        if (!ActionsFor(actor, entity.RequesterId, entity.Status).Contains(RequestActions.Cancel))
+            return ServiceError.Conflict("request.invalid_transition");
+
+        // shortcut: no status history yet; Phase 9 records every move (who, when, from, to) in RequestStatusHistory.
+        entity.Status = RequestStatus.Cancelled;
+        return await SaveAsync(actor, entity, rowVersion: null, cancellationToken);
+    }
+
+    // ---- Rules ----
+
+    private IQueryable<MaintenanceRequest> Visible(RequestActor actor) => actor.Role switch
+    {
+        UserRole.Supervisor => db.MaintenanceRequests,
+        UserRole.Requester => db.MaintenanceRequests.Where(r => r.RequesterId == actor.UserId),
+        // shortcut: a Technician sees nothing until Phase 8 adds assignments (D9: assigned and previously assigned work).
+        _ => db.MaintenanceRequests.Where(r => false),
+    };
+
+    /// <summary>The single place that says who may do what to a request right now (Phase 9 adds the status moves).</summary>
+    private static string[] ActionsFor(RequestActor actor, Guid requesterId, RequestStatus status)
+    {
+        var actions = new List<string>();
+        if (requesterId == actor.UserId && status == RequestStatus.Submitted)
+            actions.AddRange([RequestActions.Edit, RequestActions.Cancel]);
+        if (actor.Role == UserRole.Supervisor
+            && status is not (RequestStatus.Closed or RequestStatus.Rejected or RequestStatus.Cancelled))
+            actions.Add(RequestActions.Triage);
+        return [.. actions];
+    }
+
+    private static (string Title, string Description) ValidateText(string? title, string? description, FieldErrors errors)
+    {
+        var t = title?.Trim() ?? "";
+        var d = description?.Trim() ?? "";
+        if (t.Length is < MaintenanceRequest.TitleMinLength or > MaintenanceRequest.TitleMaxLength)
+            errors.Add("title", "request.title_invalid");
+        if (d.Length is 0 or > MaintenanceRequest.DescriptionMaxLength) errors.Add("description", "request.description_invalid");
+        return (t, d);
+    }
+
+    // Both go through the tenant filter: another tenant's id is simply "not usable", like an id that doesn't exist.
+    private Task<bool> CategoryUsableAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Categories.AnyAsync(c => c.Id == id && c.IsActive, cancellationToken);
+
+    /// <summary>Active, and so is every place above it (D25: an inactive building hides its floors and rooms).</summary>
+    private Task<bool> LocationUsableAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Locations.AnyAsync(l => l.Id == id && l.IsActive
+            && (l.Parent == null || (l.Parent.IsActive && (l.Parent.Parent == null || l.Parent.Parent.IsActive))),
+            cancellationToken);
+
+    private async Task<Result<RequestDetails>> SaveAsync(
+        RequestActor actor, MaintenanceRequest entity, byte[]? rowVersion, CancellationToken cancellationToken)
+    {
+        entity.UpdatedAt = time.GetUtcNow();
+        // Optimistic concurrency: the UPDATE only matches if the row still has the version the user read.
+        if (rowVersion is not null) db.Entry(entity).Property(r => r.RowVersion).OriginalValue = rowVersion;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return ServiceError.Concurrency();
+        }
+        catch (DbUpdateException e) when (DbErrors.IsForeignKeyViolation(e))
+        {
+            return ServiceError.Concurrency(); // the category or place was deleted between the check and the save
+        }
+        return await GetAsync(actor, entity.Id, cancellationToken);
+    }
+
+    // ---- Shape ----
+
+    private record Row(
+        Guid Id, int Number, string Title, string Description, RequestStatus Status,
+        RequestPriority SuggestedPriority, RequestPriority? Priority, Guid CategoryId, string CategoryName,
+        Guid? LocationId, string[] LocationPath, RequestPerson Requester,
+        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, byte[] RowVersion);
+
+    private record RawRow(
+        Guid Id, int Number, string Title, string Description, RequestStatus Status,
+        RequestPriority SuggestedPriority, RequestPriority? Priority, Guid CategoryId, string CategoryName,
+        Guid? LocationId, string? Room, string? Floor, string? Building,
+        Guid RequesterId, string RequesterName, bool RequesterDeleted, bool RequesterErased,
+        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, byte[] RowVersion);
+
+    // One SQL query with joins up the (at most 3-level) location tree; the path is assembled in memory.
+    private static readonly Expression<Func<MaintenanceRequest, RawRow>> ToRawRow = r => new RawRow(
+        r.Id, r.Number, r.Title, r.Description, r.Status, r.SuggestedPriority, r.Priority, r.CategoryId, r.Category!.Name,
+        r.LocationId, r.Location!.Name, r.Location.Parent!.Name, r.Location.Parent.Parent!.Name,
+        r.RequesterId, r.Requester!.DisplayName, r.Requester.IsDeleted, r.Requester.ErasedAt != null,
+        r.CreatedAt, r.UpdatedAt, r.RowVersion);
+
+    private static Row FromRaw(RawRow r) => new(
+        r.Id, r.Number, r.Title, r.Description, r.Status, r.SuggestedPriority, r.Priority, r.CategoryId, r.CategoryName,
+        r.LocationId, new[] { r.Building, r.Floor, r.Room }.OfType<string>().ToArray(),
+        new RequestPerson(r.RequesterId, r.RequesterErased ? null : r.RequesterName, r.RequesterDeleted || r.RequesterErased),
+        r.CreatedAt, r.UpdatedAt, r.RowVersion);
+
+    private static RequestDetails ToDetails(RequestActor actor, Row r) => new(
+        r.Id, r.Number, r.Title, r.Description, r.Status, r.SuggestedPriority, r.Priority,
+        r.CategoryId, r.CategoryName, r.LocationId, r.LocationPath, r.Requester, r.CreatedAt, r.UpdatedAt,
+        Convert.ToBase64String(r.RowVersion), ActionsFor(actor, r.Requester.Id, r.Status));
+
+    private static byte[]? DecodeRowVersion(string? value)
+    {
+        var buffer = new byte[8];
+        return value is not null && Convert.TryFromBase64String(value, buffer, out var written) && written == 8 ? buffer : null;
+    }
+}
