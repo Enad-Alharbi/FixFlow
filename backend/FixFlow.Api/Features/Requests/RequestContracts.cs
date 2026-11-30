@@ -89,4 +89,7 @@ public static class RequestActions
 
     /// <summary>The owner, once, after Closed (D11).</summary>
     public const string Rate = "rate";
+
+    /// <summary>Write in the conversation: the owner, a Supervisor, or the current technician, while the request is open.</summary>
+    public const string Comment = "comment";
 }

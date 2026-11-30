@@ -373,6 +373,10 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
             if (allowed && move.From == s.Status) actions.Add(name);
         }
         if (owner && s.Status == RequestStatus.Closed && !s.Rated) actions.Add(RequestActions.Rate);
+        // A technician who held it before reads along (D9) but no longer writes; a finished request's conversation is closed.
+        if ((owner || supervisor || s.TechnicianId == actor.UserId)
+            && s.Status is not (RequestStatus.Closed or RequestStatus.Rejected or RequestStatus.Cancelled))
+            actions.Add(RequestActions.Comment);
         return [.. actions];
     }
 
@@ -467,7 +471,7 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         r.CreatedAt, r.UpdatedAt, r.ResolvedAt, r.ClosedAt, r.Rating, r.RatingComment, r.RatedAt, r.RowVersion);
 
     /// <summary>An erased user keeps no name; a soft-deleted or erased one is marked removed (CLAUDE.md §7.4).</summary>
-    private static RequestPerson Person(Guid id, string name, bool deleted, bool erased) =>
+    internal static RequestPerson Person(Guid id, string name, bool deleted, bool erased) =>
         new(id, erased ? null : name, deleted || erased);
 
     private static RequestDetails ToDetails(

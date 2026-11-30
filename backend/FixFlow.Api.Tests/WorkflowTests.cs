@@ -15,14 +15,14 @@ public class WorkflowTests(ApiFactory factory)
         var a = await SetupAsync(await TestData.CreateTwoTenantsAsync(factory.Services));
         var request = await AssignedAsync(a);
 
-        Assert.Equal(["start"], Actions(await OkAsync(await a.Technician.GetAsync(Url(request)))));
+        Assert.Equal(["start", "comment"], Actions(await OkAsync(await a.Technician.GetAsync(Url(request)))));
         await OkAsync(await MoveAsync(a.Technician, request, "start"));
         var resolved = await OkAsync(await MoveAsync(a.Technician, request, "resolve", "Replaced the washer."));
         Assert.Equal("Resolved", resolved.GetProperty("status").GetString());
         Assert.NotEqual(JsonValueKind.Null, resolved.GetProperty("resolvedAt").ValueKind);
 
         var asOwner = await OkAsync(await a.Requester.GetAsync(Url(request)));
-        Assert.Equal(["confirm", "notFixed"], Actions(asOwner));
+        Assert.Equal(["confirm", "notFixed", "comment"], Actions(asOwner));
         var closed = await OkAsync(await MoveAsync(a.Requester, request, "confirm"));
         Assert.Equal("Closed", closed.GetProperty("status").GetString());
         Assert.NotEqual(JsonValueKind.Null, closed.GetProperty("closedAt").ValueKind);
@@ -66,7 +66,7 @@ public class WorkflowTests(ApiFactory factory)
         Assert.Equal(a.TechnicianId, reopened.GetProperty("technician").GetProperty("id").GetGuid());
 
         await OkAsync(await MoveAsync(a.Technician, request, "resolve", "New tap fitted."));
-        Assert.Equal(["triage", "close"], Actions(await OkAsync(await a.Supervisor.GetAsync(Url(request)))));
+        Assert.Equal(["triage", "close", "comment"], Actions(await OkAsync(await a.Supervisor.GetAsync(Url(request)))));
         var closed = await OkAsync(await MoveAsync(a.Supervisor, request, "close"));
         Assert.Equal("Closed", closed.GetProperty("status").GetString());
         Assert.Equal(["rate"], Actions(await OkAsync(await a.Requester.GetAsync(Url(request))))); // the requester can still rate

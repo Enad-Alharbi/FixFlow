@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using FixFlow.Api.Features.Auth;
 using FixFlow.Api.Features.Categories;
+using FixFlow.Api.Features.Comments;
 using FixFlow.Api.Features.Locations;
 using FixFlow.Api.Features.Requests;
 using FixFlow.Api.Features.Platform;
@@ -71,6 +72,7 @@ public static class ApiExtensions
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<IRequestService, RequestService>();
+        services.AddScoped<ICommentService, CommentService>();
         services.AddMemoryCache();
         services.AddScoped<IAccessStatus, AccessStatus>();
         services.AddScoped<IPlatformDashboardService, PlatformDashboardService>();

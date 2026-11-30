@@ -123,7 +123,7 @@ public class RequestTests(ApiFactory factory)
         var a = await SetupAsync(t.UsersA);
         var request = await CreateAsync(a.Requester, a.CategoryId);
         var url = $"/api/requests/{Id(request)}";
-        Assert.Equal(["edit", "cancel"], Actions(request));
+        Assert.Equal(["edit", "cancel", "comment"], Actions(request));
         Assert.Equal(JsonValueKind.Null, request.GetProperty("priority").ValueKind); // not set until the Supervisor does
 
         var edited = await OkAsync(await a.Requester.PutAsJsonAsync(url, UpdateBody(request, title: "Leak under the sink")));
@@ -136,7 +136,7 @@ public class RequestTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, (await a.Supervisor.PutAsJsonAsync(url, UpdateBody(edited, title: "Mine now"))).StatusCode);
 
         var asSupervisor = await OkAsync(await a.Supervisor.GetAsync(url));
-        Assert.Equal(["triage", "assign", "reject"], Actions(asSupervisor));
+        Assert.Equal(["triage", "assign", "reject", "comment"], Actions(asSupervisor));
         var triaged = await OkAsync(await a.Supervisor.PutAsJsonAsync(url, UpdateBody(asSupervisor, priority: "High")));
         Assert.Equal("High", triaged.GetProperty("priority").GetString());
 

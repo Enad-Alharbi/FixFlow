@@ -27,7 +27,7 @@ public class AssignmentTests(ApiFactory factory)
         // The requester sees who has it, and can no longer edit or cancel (both are for Submitted only).
         var asRequester = await OkAsync(await a.Requester.GetAsync(Url(request)));
         Assert.Equal(a.TechnicianId, asRequester.GetProperty("technician").GetProperty("id").GetGuid());
-        Assert.Empty(Actions(asRequester));
+        Assert.Equal(["comment"], Actions(asRequester));
 
         // The technician sees it in their queue; the list carries the technician too.
         var queue = await a.Technician.GetFromJsonAsync<JsonElement>($"/api/requests?technicianId={a.TechnicianId}");
