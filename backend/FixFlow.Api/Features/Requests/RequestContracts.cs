@@ -23,16 +23,33 @@ public record RequestListItem(
 /// <summary>One period of a technician holding the request; EndedAt null = now.</summary>
 public record AssignmentItem(RequestPerson Technician, RequestPerson AssignedBy, DateTimeOffset AssignedAt, DateTimeOffset? EndedAt);
 
+/// <summary>One status move; Note is the reason or resolution note when the move needs one.</summary>
+public record StatusChangeItem(
+    RequestStatus FromStatus, RequestStatus ToStatus, RequestPerson ChangedBy, DateTimeOffset ChangedAt, string? Note);
+
+/// <summary>D11: the requester's rating of a closed request.</summary>
+public record RatingItem(int Stars, string? Comment, DateTimeOffset RatedAt);
+
 /// <summary>
-/// Actions lists what this caller may do now ("edit", "triage", "assign", "cancel"), so the UI never guesses the rules.
-/// Assignments is the history, newest first.
+/// Actions lists what this caller may do now (see <see cref="RequestActions"/>), so the UI never guesses the rules.
+/// Assignments and History are newest first.
 /// </summary>
 public record RequestDetails(
     Guid Id, int Number, string Title, string Description, RequestStatus Status,
     RequestPriority SuggestedPriority, RequestPriority? Priority,
     Guid CategoryId, string CategoryName, Guid? LocationId, string[] LocationPath,
     RequestPerson Requester, RequestPerson? Technician, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-    string RowVersion, string[] Actions, IReadOnlyList<AssignmentItem> Assignments);
+    DateTimeOffset? ResolvedAt, DateTimeOffset? ClosedAt, RatingItem? Rating,
+    string RowVersion, string[] Actions, IReadOnlyList<AssignmentItem> Assignments, IReadOnlyList<StatusChangeItem> History);
+
+/// <summary>
+/// A status move (Phase 9). Action is one of the move names in <see cref="RequestActions"/>, as listed in the request's
+/// Actions; Note is required for reject, resolve and notFixed.
+/// </summary>
+public record TransitionRequest(string? Action, string? Note);
+
+/// <summary>D11: 1–5 stars and an optional comment.</summary>
+public record RateRequest(int? Stars, string? Comment);
 
 /// <summary>Assign or reassign (Supervisor). RowVersion is the version the Supervisor was looking at.</summary>
 public record AssignRequest(Guid? TechnicianId, string? RowVersion);
@@ -61,4 +78,15 @@ public static class RequestActions
     public const string Cancel = "cancel";
     /// <summary>A Supervisor, while Submitted, Assigned or In progress (requirements §3: Assign and Reassign).</summary>
     public const string Assign = "assign";
+
+    // Status moves (requirements §3); RequestService.Moves says from where, to where, and who.
+    public const string Reject = "reject";
+    public const string Start = "start";
+    public const string Resolve = "resolve";
+    public const string Confirm = "confirm";
+    public const string Close = "close";
+    public const string NotFixed = "notFixed";
+
+    /// <summary>The owner, once, after Closed (D11).</summary>
+    public const string Rate = "rate";
 }

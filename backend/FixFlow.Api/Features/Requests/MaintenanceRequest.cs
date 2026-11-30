@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace FixFlow.Api.Features.Requests;
 
-/// <summary>The MVP statuses (requirements §3). Phase 7 uses Submitted and Cancelled; Phase 8/9 add the moves to the rest.</summary>
+/// <summary>The MVP statuses (requirements §3). The allowed moves between them live in RequestService.Moves.</summary>
 public enum RequestStatus { Submitted, Assigned, InProgress, Resolved, Closed, Rejected, Cancelled }
 
 /// <summary>D8: the requester suggests one, the Supervisor sets the final one.</summary>
@@ -45,6 +45,16 @@ public class MaintenanceRequest : ITenantOwned
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+    /// <summary>Set by Resolve, cleared by Not fixed.</summary>
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+
+    /// <summary>D11: 1–5, given once by the requester after Closed. null = not rated.</summary>
+    public int? Rating { get; set; }
+    public string? RatingComment { get; set; }
+    public DateTimeOffset? RatedAt { get; set; }
+    public const int RatingCommentMaxLength = 1000;
+
     public byte[] RowVersion { get; set; } = [];
 
     public bool IsTerminal => Status is RequestStatus.Closed or RequestStatus.Rejected or RequestStatus.Cancelled;
@@ -68,6 +78,7 @@ public class MaintenanceRequestConfiguration : IEntityTypeConfiguration<Maintena
         b.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
         b.Property(r => r.SuggestedPriority).HasConversion<string>().HasMaxLength(20);
         b.Property(r => r.Priority).HasConversion<string>().HasMaxLength(20);
+        b.Property(r => r.RatingComment).HasMaxLength(MaintenanceRequest.RatingCommentMaxLength);
         b.Property(r => r.RowVersion).IsRowVersion();
 
         // The number is unique per tenant; the service allocates it under a lock, this index is the backstop.

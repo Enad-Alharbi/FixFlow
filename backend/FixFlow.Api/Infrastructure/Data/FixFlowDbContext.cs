@@ -35,6 +35,7 @@ public class FixFlowDbContext : IdentityUserContext<ApplicationUser, Guid>
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<MaintenanceRequest> MaintenanceRequests => Set<MaintenanceRequest>();
     public DbSet<RequestAssignment> RequestAssignments => Set<RequestAssignment>();
+    public DbSet<RequestStatusChange> RequestStatusHistory => Set<RequestStatusChange>();
 
     // EF reads this per query (as a SQL parameter), so one cached model serves every tenant.
     // Throws when there is no tenant, so a filtered query can never silently return all tenants' rows.

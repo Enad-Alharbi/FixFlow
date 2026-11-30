@@ -19,8 +19,13 @@ public interface IRequestService
     Task<Result<RequestDetails>> GetAsync(RequestActor actor, Guid id, CancellationToken cancellationToken);
     Task<Result<RequestDetails>> CreateAsync(RequestActor actor, CreateRequestRequest request, CancellationToken cancellationToken);
     Task<Result<RequestDetails>> UpdateAsync(RequestActor actor, Guid id, UpdateRequestRequest request, CancellationToken cancellationToken);
-    /// <summary>The owner, while Submitted (D4); otherwise 409 request.invalid_transition.</summary>
-    Task<Result<RequestDetails>> CancelAsync(RequestActor actor, Guid id, CancellationToken cancellationToken);
+    /// <summary>
+    /// A status move from <see cref="RequestService.Moves"/>, allowed only when it is in the caller's actions now
+    /// (otherwise 409 request.invalid_transition). Writes a history row in the same save.
+    /// </summary>
+    Task<Result<RequestDetails>> TransitionAsync(RequestActor actor, Guid id, TransitionRequest request, CancellationToken cancellationToken);
+    /// <summary>D11: the owner, once, after Closed; otherwise 409 request.not_ratable.</summary>
+    Task<Result<RequestDetails>> RateAsync(RequestActor actor, Guid id, RateRequest request, CancellationToken cancellationToken);
     /// <summary>Assign or reassign to an eligible technician (Supervisor). The request becomes Assigned.</summary>
     Task<Result<RequestDetails>> AssignAsync(RequestActor actor, Guid id, AssignRequest request, CancellationToken cancellationToken);
     /// <summary>The tenant's eligible technicians with their open workload, by name.</summary>
@@ -73,10 +78,22 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
                 a.AssignedAt, a.EndedAt,
             })
             .ToListAsync(cancellationToken);
-        return ToDetails(actor, FromRaw(row), history.Select(a => new AssignmentItem(
-            Person(a.TechnicianId, a.TechnicianName, a.TechnicianDeleted, a.TechnicianErased),
-            Person(a.AssignedById, a.AssignedByName, a.AssignedByDeleted, a.AssignedByErased),
-            a.AssignedAt, a.EndedAt)).ToList());
+        var changes = await db.RequestStatusHistory.AsNoTracking()
+            .Where(h => h.RequestId == id)
+            .OrderByDescending(h => h.ChangedAt)
+            .Select(h => new
+            {
+                h.FromStatus, h.ToStatus, h.ChangedById, Name = h.ChangedBy!.DisplayName,
+                Deleted = h.ChangedBy.IsDeleted, Erased = h.ChangedBy.ErasedAt != null, h.ChangedAt, h.Note,
+            })
+            .ToListAsync(cancellationToken);
+        return ToDetails(actor, FromRaw(row),
+            history.Select(a => new AssignmentItem(
+                Person(a.TechnicianId, a.TechnicianName, a.TechnicianDeleted, a.TechnicianErased),
+                Person(a.AssignedById, a.AssignedByName, a.AssignedByDeleted, a.AssignedByErased),
+                a.AssignedAt, a.EndedAt)).ToList(),
+            changes.Select(h => new StatusChangeItem(
+                h.FromStatus, h.ToStatus, Person(h.ChangedById, h.Name, h.Deleted, h.Erased), h.ChangedAt, h.Note)).ToList());
     }
 
     public async Task<Result<RequestDetails>> CreateAsync(RequestActor actor, CreateRequestRequest request, CancellationToken cancellationToken)
@@ -126,10 +143,10 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
     public async Task<Result<RequestDetails>> UpdateAsync(
         RequestActor actor, Guid id, UpdateRequestRequest request, CancellationToken cancellationToken)
     {
-        var entity = await Visible(actor).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        var entity = await Load(actor).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
         if (entity is null) return ServiceError.NotFound();
 
-        var actions = ActionsFor(actor, entity.RequesterId, entity.Status);
+        var actions = ActionsFor(actor, StateOf(entity));
         var canEdit = actions.Contains(RequestActions.Edit);
         var canTriage = actions.Contains(RequestActions.Triage);
         if (!canEdit && !canTriage) return ServiceError.Conflict("request.not_editable");
@@ -175,15 +192,45 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         return await SaveAsync(actor, entity, rowVersion, cancellationToken);
     }
 
-    public async Task<Result<RequestDetails>> CancelAsync(RequestActor actor, Guid id, CancellationToken cancellationToken)
+    public async Task<Result<RequestDetails>> TransitionAsync(
+        RequestActor actor, Guid id, TransitionRequest request, CancellationToken cancellationToken)
     {
-        var entity = await Visible(actor).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        var entity = await Load(actor).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
         if (entity is null) return ServiceError.NotFound();
-        if (!ActionsFor(actor, entity.RequesterId, entity.Status).Contains(RequestActions.Cancel))
+        var name = request.Action ?? "";
+        var move = Moves.FirstOrDefault(m => m.Name == name).Move;
+        if (move is null || !ActionsFor(actor, StateOf(entity)).Contains(name))
             return ServiceError.Conflict("request.invalid_transition");
 
-        // shortcut: no status history yet; Phase 9 records every move (who, when, from, to) in RequestStatusHistory.
-        entity.Status = RequestStatus.Cancelled;
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (move.NeedsNote && note is null) return new FieldErrors().Add("note", "request.note_required").ToError();
+        if (note?.Length > RequestStatusChange.NoteMaxLength) return new FieldErrors().Add("note", "request.note_too_long").ToError();
+
+        var now = time.GetUtcNow();
+        Record(entity, move.To, actor, now, note);
+        if (move.To == RequestStatus.Resolved) entity.ResolvedAt = now;
+        if (name == RequestActions.NotFixed) entity.ResolvedAt = null;
+        if (move.To == RequestStatus.Closed) entity.ClosedAt = now;
+        // No version from the client: the move table is the guard (a stale page's move is simply no longer allowed),
+        // and the version loaded above still turns two moves at the same instant into one success and one 409.
+        return await SaveAsync(actor, entity, rowVersion: null, cancellationToken);
+    }
+
+    public async Task<Result<RequestDetails>> RateAsync(RequestActor actor, Guid id, RateRequest request, CancellationToken cancellationToken)
+    {
+        var entity = await Load(actor).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        if (entity is null) return ServiceError.NotFound();
+        if (!ActionsFor(actor, StateOf(entity)).Contains(RequestActions.Rate)) return ServiceError.Conflict("request.not_ratable");
+
+        var comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
+        var errors = new FieldErrors();
+        if (request.Stars is not (>= 1 and <= 5)) errors.Add("stars", "request.rating_invalid");
+        if (comment?.Length > MaintenanceRequest.RatingCommentMaxLength) errors.Add("comment", "request.note_too_long");
+        if (errors.Any) return errors.ToError();
+
+        entity.Rating = request.Stars;
+        entity.RatingComment = comment;
+        entity.RatedAt = time.GetUtcNow();
         return await SaveAsync(actor, entity, rowVersion: null, cancellationToken);
     }
 
@@ -195,11 +242,9 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         var result = await strategy.ExecuteAsync<Result<bool>>(async () =>
         {
             db.ChangeTracker.Clear(); // a retry starts from the database
-            var entity = await Visible(actor)
-                .Include(r => r.Assignments.Where(a => a.EndedAt == null))
-                .SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+            var entity = await Load(actor).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
             if (entity is null) return ServiceError.NotFound();
-            if (!ActionsFor(actor, entity.RequesterId, entity.Status).Contains(RequestActions.Assign))
+            if (!ActionsFor(actor, StateOf(entity)).Contains(RequestActions.Assign))
                 return ServiceError.Conflict("request.invalid_transition");
             if (rowVersion is null) return new FieldErrors().Add("rowVersion", "validation.required").ToError();
             if (!rowVersion.AsSpan().SequenceEqual(entity.RowVersion)) return ServiceError.Concurrency();
@@ -214,8 +259,8 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
             // Two saves in one transaction: the current row must be ended before the new one is inserted, or the
             // "one current assignment" index refuses the insert. The first save also checks the request's version,
             // so of two Supervisors assigning at once, the second gets a conflict.
-            // shortcut: no status history yet; Phase 9 records the move to Assigned (who, when, from, to).
-            entity.Status = RequestStatus.Assigned;
+            // Reassigning an Assigned request is not a status move; the assignment history records it.
+            if (entity.Status != RequestStatus.Assigned) Record(entity, RequestStatus.Assigned, actor, now, note: null);
             entity.UpdatedAt = now;
             db.Entry(entity).Property(r => r.RowVersion).OriginalValue = rowVersion;
             if (current is not null) current.EndedAt = now;
@@ -275,19 +320,70 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         _ => db.MaintenanceRequests.Where(r => false),
     };
 
-    /// <summary>The single place that says who may do what to a request right now (Phase 9 adds the status moves).</summary>
-    private static string[] ActionsFor(RequestActor actor, Guid requesterId, RequestStatus status)
+    /// <summary>A visible request with its current assignment loaded (the technician's moves depend on it).</summary>
+    private IQueryable<MaintenanceRequest> Load(RequestActor actor) =>
+        Visible(actor).Include(r => r.Assignments.Where(a => a.EndedAt == null));
+
+    /// <summary>What the rules look at.</summary>
+    private record State(Guid RequesterId, Guid? TechnicianId, RequestStatus Status, bool Rated);
+
+    private static State StateOf(MaintenanceRequest r) =>
+        new(r.RequesterId, r.Assignments.SingleOrDefault(a => a.EndedAt == null)?.TechnicianId, r.Status, r.Rating != null);
+
+    internal enum Party { Owner, Supervisor, CurrentTechnician }
+
+    internal record Move(RequestStatus From, RequestStatus To, Party By, bool NeedsNote);
+
+    /// <summary>
+    /// Requirements §3: every status move, from where, to where, by whom. Assign is the one move kept apart, because it
+    /// starts from three statuses and needs a technician (<see cref="AssignAsync"/>).
+    /// </summary>
+    internal static readonly (string Name, Move Move)[] Moves =
+    [
+        (RequestActions.Cancel, new(RequestStatus.Submitted, RequestStatus.Cancelled, Party.Owner, NeedsNote: false)),
+        (RequestActions.Reject, new(RequestStatus.Submitted, RequestStatus.Rejected, Party.Supervisor, NeedsNote: true)),
+        (RequestActions.Start, new(RequestStatus.Assigned, RequestStatus.InProgress, Party.CurrentTechnician, NeedsNote: false)),
+        (RequestActions.Resolve, new(RequestStatus.InProgress, RequestStatus.Resolved, Party.CurrentTechnician, NeedsNote: true)),
+        (RequestActions.Confirm, new(RequestStatus.Resolved, RequestStatus.Closed, Party.Owner, NeedsNote: false)),
+        (RequestActions.Close, new(RequestStatus.Resolved, RequestStatus.Closed, Party.Supervisor, NeedsNote: false)),
+        (RequestActions.NotFixed, new(RequestStatus.Resolved, RequestStatus.InProgress, Party.Owner, NeedsNote: true)),
+    ];
+
+    /// <summary>The single place that says who may do what to a request right now.</summary>
+    private static string[] ActionsFor(RequestActor actor, State s)
     {
+        var owner = s.RequesterId == actor.UserId;
+        var supervisor = actor.Role == UserRole.Supervisor;
         var actions = new List<string>();
-        if (requesterId == actor.UserId && status == RequestStatus.Submitted)
-            actions.AddRange([RequestActions.Edit, RequestActions.Cancel]);
-        if (actor.Role == UserRole.Supervisor
-            && status is not (RequestStatus.Closed or RequestStatus.Rejected or RequestStatus.Cancelled))
+        if (owner && s.Status == RequestStatus.Submitted) actions.Add(RequestActions.Edit);
+        if (supervisor && s.Status is not (RequestStatus.Closed or RequestStatus.Rejected or RequestStatus.Cancelled))
             actions.Add(RequestActions.Triage);
-        if (actor.Role == UserRole.Supervisor
-            && status is RequestStatus.Submitted or RequestStatus.Assigned or RequestStatus.InProgress)
+        if (supervisor && s.Status is RequestStatus.Submitted or RequestStatus.Assigned or RequestStatus.InProgress)
             actions.Add(RequestActions.Assign);
+        foreach (var (name, move) in Moves)
+        {
+            var allowed = move.By switch
+            {
+                Party.Owner => owner,
+                // On their own request a Supervisor acts as the owner: Cancel rather than Reject, Confirm rather than Close.
+                Party.Supervisor => supervisor && !owner,
+                Party.CurrentTechnician => s.TechnicianId == actor.UserId,
+                _ => false,
+            };
+            if (allowed && move.From == s.Status) actions.Add(name);
+        }
+        if (owner && s.Status == RequestStatus.Closed && !s.Rated) actions.Add(RequestActions.Rate);
         return [.. actions];
+    }
+
+    /// <summary>Moves the request and adds the history row; the caller saves both together.</summary>
+    private void Record(MaintenanceRequest entity, RequestStatus to, RequestActor actor, DateTimeOffset now, string? note)
+    {
+        db.RequestStatusHistory.Add(new RequestStatusChange
+        {
+            RequestId = entity.Id, FromStatus = entity.Status, ToStatus = to, ChangedById = actor.UserId, ChangedAt = now, Note = note,
+        });
+        entity.Status = to;
     }
 
     private static (string Title, string Description) ValidateText(string? title, string? description, FieldErrors errors)
@@ -337,7 +433,8 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         Guid Id, int Number, string Title, string Description, RequestStatus Status,
         RequestPriority SuggestedPriority, RequestPriority? Priority, Guid CategoryId, string CategoryName,
         Guid? LocationId, string[] LocationPath, RequestPerson Requester, RequestPerson? Technician,
-        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, byte[] RowVersion);
+        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? ResolvedAt, DateTimeOffset? ClosedAt,
+        int? Rating, string? RatingComment, DateTimeOffset? RatedAt, byte[] RowVersion);
 
     private record RawRow(
         Guid Id, int Number, string Title, string Description, RequestStatus Status,
@@ -345,7 +442,8 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         Guid? LocationId, string? Room, string? Floor, string? Building,
         Guid RequesterId, string RequesterName, bool RequesterDeleted, bool RequesterErased,
         Guid? TechnicianId, string? TechnicianName, bool? TechnicianDeleted, bool? TechnicianErased,
-        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, byte[] RowVersion);
+        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? ResolvedAt, DateTimeOffset? ClosedAt,
+        int? Rating, string? RatingComment, DateTimeOffset? RatedAt, byte[] RowVersion);
 
     // One SQL query with joins up the (at most 3-level) location tree and small subqueries for the current technician;
     // the path and the people are assembled in memory.
@@ -357,7 +455,7 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         r.Assignments.Where(a => a.EndedAt == null).Select(a => a.Technician!.DisplayName).FirstOrDefault(),
         r.Assignments.Where(a => a.EndedAt == null).Select(a => (bool?)a.Technician!.IsDeleted).FirstOrDefault(),
         r.Assignments.Where(a => a.EndedAt == null).Select(a => (bool?)(a.Technician!.ErasedAt != null)).FirstOrDefault(),
-        r.CreatedAt, r.UpdatedAt, r.RowVersion);
+        r.CreatedAt, r.UpdatedAt, r.ResolvedAt, r.ClosedAt, r.Rating, r.RatingComment, r.RatedAt, r.RowVersion);
 
     private static Row FromRaw(RawRow r) => new(
         r.Id, r.Number, r.Title, r.Description, r.Status, r.SuggestedPriority, r.Priority, r.CategoryId, r.CategoryName,
@@ -366,16 +464,21 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         r.TechnicianId is { } technicianId
             ? Person(technicianId, r.TechnicianName!, r.TechnicianDeleted == true, r.TechnicianErased == true)
             : null,
-        r.CreatedAt, r.UpdatedAt, r.RowVersion);
+        r.CreatedAt, r.UpdatedAt, r.ResolvedAt, r.ClosedAt, r.Rating, r.RatingComment, r.RatedAt, r.RowVersion);
 
     /// <summary>An erased user keeps no name; a soft-deleted or erased one is marked removed (CLAUDE.md §7.4).</summary>
     private static RequestPerson Person(Guid id, string name, bool deleted, bool erased) =>
         new(id, erased ? null : name, deleted || erased);
 
-    private static RequestDetails ToDetails(RequestActor actor, Row r, IReadOnlyList<AssignmentItem> assignments) => new(
+    private static RequestDetails ToDetails(
+        RequestActor actor, Row r, IReadOnlyList<AssignmentItem> assignments, IReadOnlyList<StatusChangeItem> history) => new(
         r.Id, r.Number, r.Title, r.Description, r.Status, r.SuggestedPriority, r.Priority,
         r.CategoryId, r.CategoryName, r.LocationId, r.LocationPath, r.Requester, r.Technician, r.CreatedAt, r.UpdatedAt,
-        Convert.ToBase64String(r.RowVersion), ActionsFor(actor, r.Requester.Id, r.Status), assignments);
+        r.ResolvedAt, r.ClosedAt,
+        r.Rating is { } stars ? new RatingItem(stars, r.RatingComment, r.RatedAt!.Value) : null,
+        Convert.ToBase64String(r.RowVersion),
+        ActionsFor(actor, new State(r.Requester.Id, r.Technician?.Id, r.Status, r.Rating != null)),
+        assignments, history);
 
     private static byte[]? DecodeRowVersion(string? value)
     {

@@ -34,9 +34,19 @@ public class RequestsController(IRequestService requests) : ApiControllerBase
     public async Task<IActionResult> Update(Guid id, UpdateRequestRequest request, CancellationToken cancellationToken) =>
         OkOrError(await requests.UpdateAsync(Actor, id, request, cancellationToken));
 
+    /// <summary>Kept from Phase 7 for the existing screen; the same as a "cancel" transition.</summary>
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken) =>
-        OkOrError(await requests.CancelAsync(Actor, id, cancellationToken));
+        OkOrError(await requests.TransitionAsync(Actor, id, new TransitionRequest(RequestActions.Cancel, null), cancellationToken));
+
+    /// <summary>A status move (start, resolve, confirm, close, notFixed, reject, cancel); the service checks who and when.</summary>
+    [HttpPost("{id:guid}/transitions")]
+    public async Task<IActionResult> Transition(Guid id, TransitionRequest request, CancellationToken cancellationToken) =>
+        OkOrError(await requests.TransitionAsync(Actor, id, request, cancellationToken));
+
+    [HttpPost("{id:guid}/rating")]
+    public async Task<IActionResult> Rate(Guid id, RateRequest request, CancellationToken cancellationToken) =>
+        OkOrError(await requests.RateAsync(Actor, id, request, cancellationToken));
 
     [HttpPost("{id:guid}/assign")]
     [Authorize(Policy = AuthPolicies.TenantSupervisor)]
