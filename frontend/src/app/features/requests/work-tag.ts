@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, effect, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { IconChevronRight, IconMapPin, TablerIconComponent } from '@tabler/icons-angular';
@@ -52,4 +52,15 @@ export class WorkTag {
   ];
   /** -1 for a status off the main path (Rejected, Cancelled). */
   protected readonly step = computed(() => this.railSteps.indexOf(this.status()));
+  /** True once the status changed while the tag is on screen: no animation on page load (design-direction.md §7). */
+  protected readonly moved = signal(false);
+
+  constructor() {
+    let last: RequestStatus | undefined;
+    effect(() => {
+      const status = this.status();
+      if (last !== undefined && last !== status) this.moved.set(true);
+      last = status;
+    });
+  }
 }

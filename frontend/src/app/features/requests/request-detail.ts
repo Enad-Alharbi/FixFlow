@@ -14,11 +14,33 @@ import { ApiErrors } from '../../core/http/api-error';
 import { LocalDatePipe } from '../../core/i18n/local-date.pipe';
 import { Button } from '../../shared/ui/button/button';
 import { Confirm } from '../../shared/ui/dialog/dialog';
+import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import { Toasts } from '../../shared/ui/toast/toast';
 import { AssignPanel } from './assign-panel';
+import { MovePanel, PANEL_MOVES } from './move-panel';
+import { RatingPanel } from './rating-panel';
 import { RequestForm } from './request-form';
-import { REQUESTS_URL, RequestDetails, RequestsApi, requestNumber } from './requests.api';
+import {
+  REQUESTS_URL,
+  RequestAction,
+  RequestDetails,
+  RequestMove,
+  RequestsApi,
+  requestNumber,
+  statusKey,
+} from './requests.api';
 import { WorkTag } from './work-tag';
+
+/** The first of these in the caller's actions picks the hint under "What you can do". */
+const HINTS: [RequestAction, string][] = [
+  ['edit', 'owner'],
+  ['start', 'start'],
+  ['resolve', 'resolve'],
+  ['confirm', 'confirm'],
+  ['rate', 'rate'],
+  ['close', 'close'],
+  ['triage', 'triage'],
+];
 
 /**
  * One request: the Work tag with its progress rail, the description, and what the caller may do now. The buttons
@@ -32,7 +54,10 @@ import { WorkTag } from './work-tag';
     TablerIconComponent,
     LocalDatePipe,
     Button,
+    StatusBadge,
     AssignPanel,
+    MovePanel,
+    RatingPanel,
     RequestForm,
     WorkTag,
   ],
@@ -55,11 +80,22 @@ export class RequestDetail {
   protected readonly cancelling = signal(false);
   protected readonly error = signal<unknown>(null);
 
-  protected readonly isSupervisor = computed(() => this.auth.user()?.role === 'Supervisor');
+  /** The list's own title, as the list page names it per role. */
+  protected readonly backKey = computed(() => {
+    const role = this.auth.user()?.role;
+    if (role === 'Supervisor') return 'requests.title';
+    return role === 'Technician' ? 'requests.myWork' : 'requests.myTitle';
+  });
   protected readonly actions = computed(() => this.request.value()?.actions ?? []);
   protected readonly canChange = computed(
     () => this.actions().includes('edit') || this.actions().includes('triage'),
   );
+  protected readonly hasMoves = computed(() => PANEL_MOVES.some((m) => this.actions().includes(m)));
+  protected readonly hintKey = computed(() => {
+    const hint = HINTS.find(([action]) => this.actions().includes(action));
+    return `requests.next.${hint ? hint[1] : 'nothing'}`;
+  });
+  protected readonly statusKey = statusKey;
   protected readonly icons = {
     back: IconArrowLeft,
     edit: IconPencil,
@@ -76,6 +112,16 @@ export class RequestDetail {
   protected assigned(request: RequestDetails): void {
     this.request.set(request);
     this.toasts.show('requests.assign.done', { name: request.technician?.displayName ?? '' });
+  }
+
+  protected moved({ request, move }: { request: RequestDetails; move: RequestMove }): void {
+    this.request.set(request);
+    this.toasts.show(`requests.moves.${move}.done`, { number: requestNumber(request.number) });
+  }
+
+  protected rated(request: RequestDetails): void {
+    this.request.set(request);
+    this.toasts.show('requests.rating.done');
   }
 
   protected async cancel(request: RequestDetails): Promise<void> {

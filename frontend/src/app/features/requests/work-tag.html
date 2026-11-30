@@ -2,7 +2,10 @@
   <article class="tag" [attr.aria-labelledby]="titleId">
     <span class="hole" aria-hidden="true"></span>
     <div class="top">
-      <app-status-badge [status]="status()" />
+      <!-- One item tracked by status: a new status is a new band, which slides in (design-direction.md §7). -->
+      @for (s of [status()]; track s) {
+        <app-status-badge [status]="s" [class.band-in]="moved()" />
+      }
       <span class="number"
         ><bdi>{{ number() }}</bdi></span
       >

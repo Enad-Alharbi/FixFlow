@@ -159,7 +159,11 @@
       "not_editable": "This request can't be changed any more.",
       "invalid_transition": "This request can't do that in its current status.",
       "technician_invalid": "Choose an active technician.",
-      "already_assigned": "This technician already has the request."
+      "already_assigned": "This technician already has the request.",
+      "note_required": "Write a short note.",
+      "note_too_long": "Keep it under 1000 characters.",
+      "rating_invalid": "Choose from 1 to 5 stars.",
+      "not_ratable": "This request can no longer be rated."
     }
   },
   "pagination": {
@@ -392,7 +396,12 @@
       "label": "What you can do",
       "nothing": "Nothing to do here right now.",
       "owner": "You can still change or cancel this request until a supervisor starts on it.",
-      "triage": "Assign a technician, set the final priority, or correct the category or place."
+      "triage": "Assign a technician, set the final priority, or correct the category or place.",
+      "start": "Start when you begin the work, so the requester sees it is under way.",
+      "resolve": "When the problem is fixed, mark it resolved and say what you did.",
+      "confirm": "The technician says this is fixed. Check it, then confirm or say it is not fixed.",
+      "rate": "This request is closed. Tell the team how it went.",
+      "close": "Waiting for the requester to confirm the fix. If they do not answer, you can close it."
     },
     "keepRequest": "Keep request",
     "myWork": "My work",
@@ -413,6 +422,56 @@
       "title": "Assignment history",
       "current": "Has it now",
       "by": "Assigned by {{name}}"
+    },
+    "moves": {
+      "start": {
+        "button": "Start work",
+        "done": "Work started on {{number}}."
+      },
+      "resolve": {
+        "button": "Mark as resolved",
+        "done": "{{number}} marked as resolved.",
+        "noteLabel": "What did you do?",
+        "noteHint": "The requester sees this note.",
+        "submit": "Mark as resolved"
+      },
+      "confirm": {
+        "button": "Confirm it is fixed",
+        "done": "{{number}} is closed. Thank you."
+      },
+      "notFixed": {
+        "button": "It is not fixed",
+        "done": "{{number}} went back to the technician.",
+        "noteLabel": "What is still wrong?",
+        "noteHint": "The technician sees this note.",
+        "submit": "Send back"
+      },
+      "close": {
+        "button": "Close request",
+        "done": "{{number}} is closed.",
+        "confirmTitle": "Close {{number}}?",
+        "confirmMessage": "The requester has not confirmed the fix yet. Closing ends the request; they can still rate it."
+      },
+      "reject": {
+        "button": "Reject request",
+        "done": "{{number}} rejected.",
+        "noteLabel": "Why is it rejected?",
+        "noteHint": "The requester sees this reason.",
+        "submit": "Reject request"
+      }
+    },
+    "history": {
+      "title": "Status history",
+      "reported": "Reported"
+    },
+    "rating": {
+      "title": "Rating",
+      "question": "How was the service?",
+      "value": "{{stars}} out of 5",
+      "comment": "Comment",
+      "commentHint": "Optional.",
+      "submit": "Send rating",
+      "done": "Thank you for your rating."
     }
   }
 }

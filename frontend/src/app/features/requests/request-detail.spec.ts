@@ -27,6 +27,10 @@ const details = (actions: RequestAction[], status: RequestDetails['status'] = 'S
     rowVersion: 'AAAAAAAAB9E=',
     actions,
     assignments: [],
+    history: [],
+    resolvedAt: null,
+    closedAt: null,
+    rating: null,
   }) satisfies RequestDetails;
 
 const TECHNICIANS = [{ id: 't1', displayName: 'Tom', openCount: 2 }];
@@ -116,5 +120,60 @@ describe('RequestDetail', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('app-status-badge')?.textContent?.trim()).toBe('Assigned');
+  });
+
+  it('starts work with one press, and asks for a note before resolving', async () => {
+    const { el, http, fixture, buttons } = await open(details(['start'], 'Assigned'));
+    expect(buttons()).toEqual(['Start work']);
+
+    el.querySelector<HTMLButtonElement>('app-move-panel button')!.click();
+    await fixture.whenStable();
+    const start = http.expectOne(`${REQUESTS_URL}/r1/transitions`);
+    expect(start.request.body).toEqual({ action: 'start', note: null });
+    start.flush(details(['resolve'], 'InProgress'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('app-status-badge')?.textContent?.trim()).toBe('In progress');
+
+    // Resolve opens the note form; an empty note is stopped here, not sent.
+    el.querySelector<HTMLButtonElement>('app-move-panel button')!.click();
+    fixture.detectChanges();
+    const form = el.querySelector<HTMLFormElement>('app-move-panel form')!;
+    form.requestSubmit();
+    fixture.detectChanges();
+    http.expectNone(`${REQUESTS_URL}/r1/transitions`);
+    expect(form.textContent).toContain('Write a short note.');
+
+    const note = form.querySelector('textarea')!;
+    note.value = 'Replaced the washer.';
+    note.dispatchEvent(new Event('input'));
+    form.requestSubmit();
+    await fixture.whenStable();
+    expect(http.expectOne(`${REQUESTS_URL}/r1/transitions`).request.body).toEqual({
+      action: 'resolve',
+      note: 'Replaced the washer.',
+    });
+  });
+
+  it('lets the requester rate a closed request once', async () => {
+    const { el, http, fixture } = await open(details(['rate'], 'Closed'));
+
+    el.querySelector<HTMLInputElement>('app-rating-panel input[value="4"]')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLFormElement>('app-rating-panel form')!.requestSubmit();
+    await fixture.whenStable();
+
+    const sent = http.expectOne(`${REQUESTS_URL}/r1/rating`);
+    expect(sent.request.body).toEqual({ stars: 4, comment: null });
+    sent.flush({
+      ...details([], 'Closed'),
+      rating: { stars: 4, comment: null, ratedAt: '2026-11-30T08:00:00Z' },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('app-rating-panel form')).toBeNull();
+    expect(el.querySelector('app-rating-panel .stars')?.getAttribute('aria-label')).toBe(
+      '4 out of 5',
+    );
   });
 });

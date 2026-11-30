@@ -1,8 +1,6 @@
 <ng-container *transloco="let t">
   <a class="back-link" routerLink="/requests">
-    <tabler-icon class="icon-mirror" [icon]="icons.back" aria-hidden="true" />{{
-      t(isSupervisor() ? 'requests.title' : 'requests.myTitle')
-    }}
+    <tabler-icon class="icon-mirror" [icon]="icons.back" aria-hidden="true" />{{ t(backKey()) }}
   </a>
 
   @if (request.error(); as loadError) {
@@ -32,10 +30,41 @@
           </section>
         }
 
+        @if (r.rating || r.actions.includes('rate')) {
+          <section class="panel">
+            <app-rating-panel [request]="r" (rated)="rated($event)" />
+          </section>
+        }
+
+        <section class="panel" aria-labelledby="history-heading">
+          <h2 id="history-heading">{{ t('requests.history.title') }}</h2>
+          <ol class="log">
+            @for (h of r.history; track h.changedAt) {
+              <li [class.current]="$first">
+                <app-status-badge class="small" [status]="statusKey(h.toStatus)" />
+                <span class="meta">
+                  <bdi>{{ h.changedBy.displayName ?? t('requests.removedPerson') }}</bdi>
+                  · <span class="date">{{ h.changedAt | localDate }}</span>
+                </span>
+                @if (h.note) {
+                  <p class="note" dir="auto">{{ h.note }}</p>
+                }
+              </li>
+            }
+            <li [class.current]="r.history.length === 0">
+              <span class="who">{{ t('requests.history.reported') }}</span>
+              <span class="meta">
+                <bdi>{{ r.requester.displayName ?? t('requests.removedPerson') }}</bdi>
+                · <span class="date">{{ r.createdAt | localDate }}</span>
+              </span>
+            </li>
+          </ol>
+        </section>
+
         @if (r.assignments.length > 0) {
           <section class="panel" aria-labelledby="assignments-heading">
             <h2 id="assignments-heading">{{ t('requests.assignments.title') }}</h2>
-            <ol class="assignments">
+            <ol class="log">
               @for (a of r.assignments; track a.assignedAt) {
                 <li [class.current]="!a.endedAt">
                   <span class="who">
@@ -48,11 +77,12 @@
                     }
                   </span>
                   <span class="meta">
-                    {{
+                    <!-- Isolated: an Arabic name in an English sentence would otherwise pull the date's digits in. -->
+                    <bdi>{{
                       t('requests.assignments.by', {
                         name: a.assignedBy.displayName ?? t('requests.removedPerson'),
                       })
-                    }}
+                    }}</bdi>
                     · <span class="date">{{ a.assignedAt | localDate }}</span>
                     @if (a.endedAt) {
                       –
@@ -68,12 +98,8 @@
 
       <aside class="panel side" [attr.aria-label]="t('requests.next.label')">
         <h2>{{ t('requests.next.label') }}</h2>
-        @if (r.actions.length === 0) {
-          <p class="muted">{{ t('requests.next.nothing') }}</p>
-        } @else {
-          <p class="muted">
-            {{ t(r.actions.includes('edit') ? 'requests.next.owner' : 'requests.next.triage') }}
-          </p>
+        <p class="muted">{{ t(hintKey()) }}</p>
+        @if (canChange() || hasMoves() || r.actions.includes('cancel')) {
           <div class="side-actions">
             @if (canChange() && !editing()) {
               <button appButton variant="primary" type="button" (click)="editing.set(true)">
@@ -81,6 +107,9 @@
                   t(r.actions.includes('edit') ? 'requests.edit' : 'requests.triage')
                 }}
               </button>
+            }
+            @if (hasMoves()) {
+              <app-move-panel [request]="r" (moved)="moved($event)" (conflict)="request.reload()" />
             }
             @if (r.actions.includes('cancel')) {
               <button

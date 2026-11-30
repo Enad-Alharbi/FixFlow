@@ -46,8 +46,30 @@ export interface RequestListItem {
   updatedAt: string;
 }
 
-/** What the caller may do now, decided by the server (D26). */
-export type RequestAction = 'edit' | 'triage' | 'assign' | 'cancel';
+/** Status moves (D29): POST /transitions with one of these. */
+export type RequestMove =
+  'start' | 'resolve' | 'confirm' | 'notFixed' | 'close' | 'reject' | 'cancel';
+
+/** What the caller may do now, decided by the server (D26, D29). */
+export type RequestAction = 'edit' | 'triage' | 'assign' | 'rate' | RequestMove;
+
+/** The moves that need a reason or resolution note (D29). */
+export const NOTE_MOVES: RequestMove[] = ['resolve', 'notFixed', 'reject'];
+
+/** One status change; note is the reason or resolution note. */
+export interface StatusChangeItem {
+  fromStatus: ApiRequestStatus;
+  toStatus: ApiRequestStatus;
+  changedBy: RequestPerson;
+  changedAt: string;
+  note: string | null;
+}
+
+export interface RatingItem {
+  stars: number;
+  comment: string | null;
+  ratedAt: string;
+}
 
 /** One period of a technician holding the request; endedAt null = now. */
 export interface AssignmentItem {
@@ -72,6 +94,11 @@ export interface RequestDetails extends RequestListItem {
   actions: RequestAction[];
   /** Newest first. */
   assignments: AssignmentItem[];
+  /** Newest first; requests from before Phase 9 have none. */
+  history: StatusChangeItem[];
+  resolvedAt: string | null;
+  closedAt: string | null;
+  rating: RatingItem | null;
 }
 
 export interface CreateRequestBody {
@@ -113,6 +140,20 @@ export class RequestsApi {
   assign(id: string, technicianId: string, rowVersion: string): Promise<RequestDetails> {
     return firstValueFrom(
       this.http.post<RequestDetails>(`${REQUESTS_URL}/${id}/assign`, { technicianId, rowVersion }),
+    );
+  }
+
+  /** A status move; the server checks who and when (409 request.invalid_transition). */
+  transition(id: string, action: RequestMove, note: string | null): Promise<RequestDetails> {
+    return firstValueFrom(
+      this.http.post<RequestDetails>(`${REQUESTS_URL}/${id}/transitions`, { action, note }),
+    );
+  }
+
+  /** D11: the owner, once, after Closed. */
+  rate(id: string, stars: number, comment: string | null): Promise<RequestDetails> {
+    return firstValueFrom(
+      this.http.post<RequestDetails>(`${REQUESTS_URL}/${id}/rating`, { stars, comment }),
     );
   }
 

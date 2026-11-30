@@ -18,10 +18,20 @@
   }
 }
 
+// Phones: the main column dissolves into the page grid, so "What you can do" sits right under the tag rather than
+// after the description and history (a technician in the field comes for the buttons).
 .main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  display: contents;
+
+  > :not(app-work-tag) {
+    order: 2;
+  }
+
+  @include bp.from(lg) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
 }
 
 .edit {
@@ -41,6 +51,7 @@
 }
 
 .side {
+  order: 1;
   gap: var(--space-4);
 }
 
@@ -80,8 +91,8 @@ dd {
   background: var(--color-skeleton);
 }
 
-// Assignment history: newest first, the current holder marked.
-.assignments {
+// Status and assignment history: newest first, the current one marked.
+.log {
   display: grid;
   gap: var(--space-3);
   margin: 0;
@@ -111,6 +122,19 @@ dd {
 .now {
   color: var(--status-assigned-bg);
   font-size: var(--fs-sm);
+}
+
+.small {
+  justify-self: start;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.note {
+  margin: 0;
+  max-inline-size: 68ch;
+  white-space: pre-line; // keep the writer's line breaks
+  overflow-wrap: anywhere;
 }
 
 .meta,
