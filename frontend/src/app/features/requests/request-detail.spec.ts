@@ -5,7 +5,13 @@ import { provideRouter } from '@angular/router';
 import { provideTestTranslations } from '../../core/i18n/testing';
 import { Confirm } from '../../shared/ui/dialog/dialog';
 import { RequestDetail } from './request-detail';
-import { REQUESTS_URL, RequestAction, RequestDetails, TECHNICIANS_URL } from './requests.api';
+import {
+  CommentItem,
+  REQUESTS_URL,
+  RequestAction,
+  RequestDetails,
+  TECHNICIANS_URL,
+} from './requests.api';
 
 const details = (actions: RequestAction[], status: RequestDetails['status'] = 'Submitted') =>
   ({
@@ -34,6 +40,17 @@ const details = (actions: RequestAction[], status: RequestDetails['status'] = 'S
   }) satisfies RequestDetails;
 
 const TECHNICIANS = [{ id: 't1', displayName: 'Tom', openCount: 2 }];
+const COMMENTS: CommentItem[] = [
+  {
+    id: 'c1',
+    author: { id: 'u1', displayName: 'Rita', removed: false },
+    body: 'When will you come?',
+    isInternal: false,
+    createdAt: '2026-11-29T09:00:00Z',
+    deleted: false,
+    canDelete: true,
+  },
+];
 
 describe('RequestDetail', () => {
   async function open(request: RequestDetails, confirmed = true) {
@@ -53,6 +70,10 @@ describe('RequestDetail', () => {
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(`${REQUESTS_URL}/${request.id}`).flush(request);
+    // The conversation loads its messages once the request is there; answer it like the technicians below.
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    http.match(`${REQUESTS_URL}/${request.id}/comments`).forEach((r) => r.flush(COMMENTS));
     // The assign panel (Supervisors) loads the technicians once it renders; answer it, or whenStable never settles.
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
@@ -174,6 +195,40 @@ describe('RequestDetail', () => {
     expect(el.querySelector('app-rating-panel form')).toBeNull();
     expect(el.querySelector('app-rating-panel .stars')?.getAttribute('aria-label')).toBe(
       '4 out of 5',
+    );
+  });
+
+  it('shows the conversation and adds a message to it', async () => {
+    const { el, http, fixture } = await open(details(['comment'], 'Assigned'));
+    const convo = el.querySelector('app-conversation')!;
+    expect(convo.querySelector('.body')?.textContent?.trim()).toBe('When will you come?');
+
+    convo.querySelector<HTMLFormElement>('form')!.requestSubmit(); // empty: stopped here
+    fixture.detectChanges();
+    http.expectNone(`${REQUESTS_URL}/r1/comments`);
+
+    const box = convo.querySelector('textarea')!;
+    box.value = ' Tomorrow at 9. ';
+    box.dispatchEvent(new Event('input'));
+    convo.querySelector<HTMLFormElement>('form')!.requestSubmit();
+    await fixture.whenStable();
+    const sent = http.expectOne(`${REQUESTS_URL}/r1/comments`);
+    expect(sent.request.body).toEqual({ body: 'Tomorrow at 9.', internal: false });
+    sent.flush({ ...COMMENTS[0], id: 'c2', body: 'Tomorrow at 9.' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect([...convo.querySelectorAll('.body')].map((b) => b.textContent?.trim())).toEqual([
+      'When will you come?',
+      'Tomorrow at 9.',
+    ]);
+    expect(box.value).toBe('');
+  });
+
+  it('keeps a finished request read-only', async () => {
+    const { el } = await open(details([], 'Closed'));
+    expect(el.querySelector('app-conversation form')).toBeNull();
+    expect(el.querySelector('app-conversation')?.textContent).toContain(
+      'You can read this conversation, but not add to it.',
     );
   });
 });

@@ -17,6 +17,7 @@ import { Confirm } from '../../shared/ui/dialog/dialog';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import { Toasts } from '../../shared/ui/toast/toast';
 import { AssignPanel } from './assign-panel';
+import { Conversation } from './conversation';
 import { MovePanel, PANEL_MOVES } from './move-panel';
 import { RatingPanel } from './rating-panel';
 import { RequestForm } from './request-form';
@@ -56,6 +57,7 @@ const HINTS: [RequestAction, string][] = [
     Button,
     StatusBadge,
     AssignPanel,
+    Conversation,
     MovePanel,
     RatingPanel,
     RequestForm,

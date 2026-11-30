@@ -51,7 +51,7 @@ export type RequestMove =
   'start' | 'resolve' | 'confirm' | 'notFixed' | 'close' | 'reject' | 'cancel';
 
 /** What the caller may do now, decided by the server (D26, D29). */
-export type RequestAction = 'edit' | 'triage' | 'assign' | 'rate' | RequestMove;
+export type RequestAction = 'edit' | 'triage' | 'assign' | 'rate' | 'comment' | RequestMove;
 
 /** The moves that need a reason or resolution note (D29). */
 export const NOTE_MOVES: RequestMove[] = ['resolve', 'notFixed', 'reject'];
@@ -63,6 +63,17 @@ export interface StatusChangeItem {
   changedBy: RequestPerson;
   changedAt: string;
   note: string | null;
+}
+
+/** One message in the conversation (D30); body is null once deleted. */
+export interface CommentItem {
+  id: string;
+  author: RequestPerson;
+  body: string | null;
+  isInternal: boolean;
+  createdAt: string;
+  deleted: boolean;
+  canDelete: boolean;
 }
 
 export interface RatingItem {
@@ -155,6 +166,17 @@ export class RequestsApi {
     return firstValueFrom(
       this.http.post<RequestDetails>(`${REQUESTS_URL}/${id}/rating`, { stars, comment }),
     );
+  }
+
+  /** internal: Technicians and Supervisors only (D12). */
+  comment(id: string, body: string, internal: boolean): Promise<CommentItem> {
+    return firstValueFrom(
+      this.http.post<CommentItem>(`${REQUESTS_URL}/${id}/comments`, { body, internal }),
+    );
+  }
+
+  deleteComment(id: string, commentId: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${REQUESTS_URL}/${id}/comments/${commentId}`));
   }
 
   cancel(id: string): Promise<RequestDetails> {

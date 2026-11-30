@@ -164,6 +164,10 @@
       "note_too_long": "Keep it under 1000 characters.",
       "rating_invalid": "Choose from 1 to 5 stars.",
       "not_ratable": "This request can no longer be rated."
+    },
+    "comment": {
+      "body_invalid": "Write a message of up to 2000 characters.",
+      "not_allowed": "You can no longer write on this request."
     }
   },
   "pagination": {
@@ -472,6 +476,22 @@
       "commentHint": "Optional.",
       "submit": "Send rating",
       "done": "Thank you for your rating."
+    },
+    "comments": {
+      "title": "Conversation",
+      "empty": "No messages yet.",
+      "label": "Write a message",
+      "send": "Send",
+      "markInternal": "Internal note",
+      "internalHint": "Only technicians and supervisors see it, never the requester.",
+      "internal": "Internal",
+      "deleted": "This message was deleted.",
+      "delete": "Delete message",
+      "deleteConfirm": {
+        "title": "Delete this message?",
+        "message": "Everyone will see that a message was deleted, but not what it said."
+      },
+      "readOnly": "You can read this conversation, but not add to it."
     }
   }
 }
