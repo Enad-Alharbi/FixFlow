@@ -9,3 +9,5 @@ obj/
 .vs/
 *.user
 TestResults/
+# Uploaded files when the API runs outside Docker (Storage:Root)
+App_Data/

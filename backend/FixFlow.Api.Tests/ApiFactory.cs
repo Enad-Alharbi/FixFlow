@@ -25,7 +25,11 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // A fresh random key per test run: tests never depend on a real secret.
         .UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)))
         // Every test request comes from the same "IP"; the real limit is tested separately (AuthTests).
-        .UseSetting("RateLimiting:AuthPermitsPerMinute", "10000");
+        .UseSetting("RateLimiting:AuthPermitsPerMinute", "10000")
+        // Uploaded files go to a throwaway folder per test run, never into the source tree.
+        .UseSetting("Storage:Root", StorageRoot);
+
+    public string StorageRoot { get; } = Path.Combine(Path.GetTempPath(), "fixflow-tests", Guid.NewGuid().ToString("N"));
 
     public Task InitializeAsync() => _database.StartAsync();
 
@@ -33,6 +37,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await base.DisposeAsync();
         await _database.DisposeAsync();
+        if (Directory.Exists(StorageRoot)) Directory.Delete(StorageRoot, recursive: true);
     }
 }
 

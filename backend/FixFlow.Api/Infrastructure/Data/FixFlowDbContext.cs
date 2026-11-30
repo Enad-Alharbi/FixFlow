@@ -1,4 +1,5 @@
 using System.Reflection;
+using FixFlow.Api.Features.Attachments;
 using FixFlow.Api.Features.Auth;
 using FixFlow.Api.Features.Categories;
 using FixFlow.Api.Features.Comments;
@@ -38,6 +39,7 @@ public class FixFlowDbContext : IdentityUserContext<ApplicationUser, Guid>
     public DbSet<RequestAssignment> RequestAssignments => Set<RequestAssignment>();
     public DbSet<RequestStatusChange> RequestStatusHistory => Set<RequestStatusChange>();
     public DbSet<RequestComment> RequestComments => Set<RequestComment>();
+    public DbSet<RequestAttachment> RequestAttachments => Set<RequestAttachment>();
 
     // EF reads this per query (as a SQL parameter), so one cached model serves every tenant.
     // Throws when there is no tenant, so a filtered query can never silently return all tenants' rows.

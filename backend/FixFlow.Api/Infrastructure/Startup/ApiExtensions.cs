@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FixFlow.Api.Features.Attachments;
 using FixFlow.Api.Features.Auth;
 using FixFlow.Api.Features.Categories;
 using FixFlow.Api.Features.Comments;
@@ -8,6 +9,7 @@ using FixFlow.Api.Features.Platform;
 using FixFlow.Api.Features.Tenants;
 using FixFlow.Api.Features.Users;
 using FixFlow.Api.Infrastructure.Data;
+using FixFlow.Api.Infrastructure.Storage;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace FixFlow.Api.Infrastructure.Startup;
@@ -73,6 +75,10 @@ public static class ApiExtensions
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<IRequestService, RequestService>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<IAttachmentService, AttachmentService>();
+        services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.Section)
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Root), "Storage:Root is required.").ValidateOnStart();
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddMemoryCache();
         services.AddScoped<IAccessStatus, AccessStatus>();
         services.AddScoped<IPlatformDashboardService, PlatformDashboardService>();

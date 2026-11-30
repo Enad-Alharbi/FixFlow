@@ -39,6 +39,11 @@ services:
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env (see .env.example)}
       # Optional (":-" = empty if unset): without it the demo tenants and users are not seeded.
       Seed__DemoPassword: ${SEED_DEMO_PASSWORD:-}
+      # Uploaded files (attachments) go to the "files" volume below, outside the synced source folder.
+      Storage__Root: /var/lib/fixflow/files
+    volumes:
+      # Named volume, like sqldata: files survive re-creating the container. `down -v` deletes them too.
+      - files:/var/lib/fixflow/files
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -83,3 +88,4 @@ services:
 
 volumes:
   sqldata:
+  files:
