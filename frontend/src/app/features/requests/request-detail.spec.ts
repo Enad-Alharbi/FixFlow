@@ -74,6 +74,7 @@ describe('RequestDetail', () => {
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     http.match(`${REQUESTS_URL}/${request.id}/comments`).forEach((r) => r.flush(COMMENTS));
+    http.match(`${REQUESTS_URL}/${request.id}/attachments`).forEach((r) => r.flush([]));
     // The assign panel (Supervisors) loads the technicians once it renders; answer it, or whenStable never settles.
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
@@ -230,5 +231,38 @@ describe('RequestDetail', () => {
     expect(el.querySelector('app-conversation')?.textContent).toContain(
       'You can read this conversation, but not add to it.',
     );
+  });
+
+  it('uploads a chosen file and stops an oversized one before sending', async () => {
+    const { el, http, fixture } = await open(details(['comment'], 'Assigned'));
+    const panel = el.querySelector('app-attachments-panel')!;
+    const picker = panel.querySelector<HTMLInputElement>('input[type=file]')!;
+    const choose = (file: File) => {
+      Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+      picker.dispatchEvent(new Event('change'));
+    };
+
+    choose(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectNone(`${REQUESTS_URL}/r1/attachments`);
+    expect(panel.querySelector('[role=alert]')?.textContent).toContain('larger than 10 MB');
+
+    choose(new File([new Uint8Array([0x89, 0x50])], 'leak.png', { type: 'image/png' }));
+    await new Promise((resolve) => setTimeout(resolve));
+    const sent = http.expectOne(`${REQUESTS_URL}/r1/attachments`);
+    expect((sent.request.body as FormData).get('file')).toBeInstanceOf(File);
+    sent.flush({
+      id: 'a1',
+      fileName: 'leak.png',
+      contentType: 'image/png',
+      size: 2,
+      uploadedBy: { id: 'u1', displayName: 'Rita', removed: false },
+      createdAt: '2026-11-30T08:00:00Z',
+      canDelete: true,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(panel.querySelector('.name')?.textContent?.trim()).toBe('leak.png');
   });
 });

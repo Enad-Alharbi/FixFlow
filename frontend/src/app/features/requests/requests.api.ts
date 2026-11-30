@@ -76,6 +76,17 @@ export interface CommentItem {
   canDelete: boolean;
 }
 
+/** A file on the request (D31); contentType is what the API detected from the bytes. */
+export interface AttachmentItem {
+  id: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+  uploadedBy: RequestPerson;
+  createdAt: string;
+  canDelete: boolean;
+}
+
 export interface RatingItem {
   stars: number;
   comment: string | null;
@@ -177,6 +188,27 @@ export class RequestsApi {
 
   deleteComment(id: string, commentId: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${REQUESTS_URL}/${id}/comments/${commentId}`));
+  }
+
+  uploadAttachment(id: string, file: File): Promise<AttachmentItem> {
+    const form = new FormData();
+    form.append('file', file);
+    return firstValueFrom(
+      this.http.post<AttachmentItem>(`${REQUESTS_URL}/${id}/attachments`, form),
+    );
+  }
+
+  /** As a Blob: the API needs the token, which a plain link can't send. */
+  downloadAttachment(id: string, attachmentId: string): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${REQUESTS_URL}/${id}/attachments/${attachmentId}`, { responseType: 'blob' }),
+    );
+  }
+
+  deleteAttachment(id: string, attachmentId: string): Promise<void> {
+    return firstValueFrom(
+      this.http.delete<void>(`${REQUESTS_URL}/${id}/attachments/${attachmentId}`),
+    );
   }
 
   cancel(id: string): Promise<RequestDetails> {

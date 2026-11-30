@@ -168,6 +168,14 @@
     "comment": {
       "body_invalid": "Write a message of up to 2000 characters.",
       "not_allowed": "You can no longer write on this request."
+    },
+    "attachment": {
+      "not_allowed": "You can no longer add files to this request.",
+      "file_required": "Choose a file.",
+      "empty": "This file is empty.",
+      "too_large": "This file is larger than 10 MB.",
+      "type_invalid": "Only JPEG, PNG, WebP and PDF files can be added.",
+      "limit_reached": "This request already has 10 files. Delete one to add another."
     }
   },
   "pagination": {
@@ -492,6 +500,20 @@
         "message": "Everyone will see that a message was deleted, but not what it said."
       },
       "readOnly": "You can read this conversation, but not add to it."
+    },
+    "attachments": {
+      "title": "Photos and files",
+      "count": "{{count}} of {{max}}",
+      "empty": "No files yet.",
+      "add": "Add photos or files",
+      "hint": "JPEG, PNG, WebP or PDF, up to 10 MB each.",
+      "download": "Download {{name}}",
+      "delete": "Delete {{name}}",
+      "deleteButton": "Delete file",
+      "deleteConfirm": {
+        "title": "Delete {{name}}?",
+        "message": "The file is removed for everyone and cannot be brought back."
+      }
     }
   }
 }
