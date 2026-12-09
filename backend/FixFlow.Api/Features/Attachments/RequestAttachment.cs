@@ -1,3 +1,4 @@
+using FixFlow.Api.Features.Comments;
 using FixFlow.Api.Features.Requests;
 using FixFlow.Api.Features.Users;
 using FixFlow.Api.Infrastructure.Tenancy;
@@ -7,8 +8,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace FixFlow.Api.Features.Attachments;
 
 /// <summary>
-/// A file on a request (Phase 10, D31): photos of the problem, evidence of the work, a PDF. Only the metadata is in the
-/// database; the bytes are in <see cref="Infrastructure.Storage.IFileStorage"/> under a name made from ids.
+/// A file on a request (Phase 10, D31): photos of the problem, evidence of the work, a PDF. Always sent as part of a
+/// conversation message (D32), so it follows that message's visibility (internal) and is removed with it.
+/// Only the metadata is in the database; the bytes are in <see cref="Infrastructure.Storage.IFileStorage"/> under a
+/// name made from ids.
 /// </summary>
 public class RequestAttachment : ITenantOwned
 {
@@ -18,6 +21,8 @@ public class RequestAttachment : ITenantOwned
     public Guid TenantId { get; set; }
     public Guid RequestId { get; set; }
     public MaintenanceRequest? Request { get; set; }
+    public Guid CommentId { get; set; }
+    public RequestComment? Comment { get; set; }
     public Guid UploadedById { get; set; }
     public ApplicationUser? UploadedBy { get; set; }
     /// <summary>For display and the download name only; never used to build a path.</summary>
@@ -39,14 +44,18 @@ public class RequestAttachmentConfiguration : IEntityTypeConfiguration<RequestAt
         b.Property(a => a.FileName).HasMaxLength(RequestAttachment.FileNameMaxLength);
         b.Property(a => a.ContentType).HasMaxLength(50);
         b.HasOne(a => a.Request).WithMany().HasForeignKey(a => a.RequestId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(a => a.Comment).WithMany(c => c.Attachments).HasForeignKey(a => a.CommentId)
+            .OnDelete(DeleteBehavior.Restrict);
         b.HasOne(a => a.UploadedBy).WithMany().HasForeignKey(a => a.UploadedById).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(a => new { a.RequestId, a.CreatedAt });
     }
 }
 
-/// <summary>CanDelete: the caller uploaded it.</summary>
-public record AttachmentItem(
-    Guid Id, string FileName, string ContentType, long Size, RequestPerson UploadedBy, DateTimeOffset CreatedAt, bool CanDelete);
+/// <summary>A file in a message; the message carries who sent it and when.</summary>
+public record AttachmentItem(Guid Id, string FileName, string ContentType, long Size);
+
+/// <summary>A file as it arrives in a form, before it is checked.</summary>
+public record IncomingFile(Stream Content, string? FileName, long Length);
 
 /// <summary>An open file to stream back to the caller.</summary>
 public record AttachmentFile(Stream Content, string ContentType, string FileName);

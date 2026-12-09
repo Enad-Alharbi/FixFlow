@@ -65,7 +65,7 @@ export interface StatusChangeItem {
   note: string | null;
 }
 
-/** One message in the conversation (D30); body is null once deleted. */
+/** One message in the conversation (D30, D32): body is null once deleted, "" for a files-only message. */
 export interface CommentItem {
   id: string;
   author: RequestPerson;
@@ -74,17 +74,16 @@ export interface CommentItem {
   createdAt: string;
   deleted: boolean;
   canDelete: boolean;
+  /** Empty once deleted. */
+  attachments: AttachmentItem[];
 }
 
-/** A file on the request (D31); contentType is what the API detected from the bytes. */
+/** A file in a message (D31); contentType is what the API detected from the bytes. */
 export interface AttachmentItem {
   id: string;
   fileName: string;
   contentType: string;
   size: number;
-  uploadedBy: RequestPerson;
-  createdAt: string;
-  canDelete: boolean;
 }
 
 export interface RatingItem {
@@ -179,35 +178,24 @@ export class RequestsApi {
     );
   }
 
-  /** internal: Technicians and Supervisors only (D12). */
-  comment(id: string, body: string, internal: boolean): Promise<CommentItem> {
-    return firstValueFrom(
-      this.http.post<CommentItem>(`${REQUESTS_URL}/${id}/comments`, { body, internal }),
-    );
+  /** Text, files, or both (D32), in one multipart post. internal: Technicians and Supervisors only (D12). */
+  comment(id: string, body: string, internal: boolean, files: File[]): Promise<CommentItem> {
+    const form = new FormData();
+    form.append('body', body);
+    form.append('internal', String(internal));
+    files.forEach((f) => form.append('files', f));
+    return firstValueFrom(this.http.post<CommentItem>(`${REQUESTS_URL}/${id}/comments`, form));
   }
 
+  /** Also removes the message's files. */
   deleteComment(id: string, commentId: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${REQUESTS_URL}/${id}/comments/${commentId}`));
   }
 
-  uploadAttachment(id: string, file: File): Promise<AttachmentItem> {
-    const form = new FormData();
-    form.append('file', file);
-    return firstValueFrom(
-      this.http.post<AttachmentItem>(`${REQUESTS_URL}/${id}/attachments`, form),
-    );
-  }
-
-  /** As a Blob: the API needs the token, which a plain link can't send. */
+  /** As a Blob: the API needs the token, which a plain link can't send. Used for previews and downloads. */
   downloadAttachment(id: string, attachmentId: string): Promise<Blob> {
     return firstValueFrom(
       this.http.get(`${REQUESTS_URL}/${id}/attachments/${attachmentId}`, { responseType: 'blob' }),
-    );
-  }
-
-  deleteAttachment(id: string, attachmentId: string): Promise<void> {
-    return firstValueFrom(
-      this.http.delete<void>(`${REQUESTS_URL}/${id}/attachments/${attachmentId}`),
     );
   }
 

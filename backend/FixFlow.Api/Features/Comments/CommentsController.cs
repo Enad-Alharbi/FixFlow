@@ -1,3 +1,4 @@
+using FixFlow.Api.Features.Attachments;
 using FixFlow.Api.Features.Auth;
 using FixFlow.Api.Features.Requests;
 using FixFlow.Api.Features.Users;
@@ -16,10 +17,27 @@ public class CommentsController(ICommentService comments) : ApiControllerBase
     public async Task<IActionResult> List(Guid requestId, CancellationToken cancellationToken) =>
         OkOrError(await comments.ListAsync(Actor, requestId, cancellationToken));
 
+    // Room for a full request's worth of files (D31) plus the multipart framing; anything larger is cut off unread.
+    private const long BodyLimit = AttachmentService.MaxPerRequest * AttachmentService.MaxSize + 1024 * 1024;
+
+    /// <summary>multipart/form-data: "body", "internal", and any number of "files" (D32).</summary>
     [HttpPost]
-    public async Task<IActionResult> Create(Guid requestId, CreateCommentRequest request, CancellationToken cancellationToken)
+    [RequestSizeLimit(BodyLimit)]
+    [RequestFormLimits(MultipartBodyLengthLimit = BodyLimit)]
+    public async Task<IActionResult> Create(
+        Guid requestId, [FromForm] CreateCommentRequest request, [FromForm] List<IFormFile>? files,
+        CancellationToken cancellationToken)
     {
-        var result = await comments.CreateAsync(Actor, requestId, request, cancellationToken);
+        var streams = (files ?? []).Select(f => new IncomingFile(f.OpenReadStream(), f.FileName, f.Length)).ToList();
+        Result<CommentItem> result;
+        try
+        {
+            result = await comments.CreateAsync(Actor, requestId, request, streams, cancellationToken);
+        }
+        finally
+        {
+            foreach (var file in streams) await file.Content.DisposeAsync();
+        }
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : ErrorResult(result.Error!);
     }
 

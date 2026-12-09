@@ -29,6 +29,9 @@ namespace FixFlow.Api.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("CommentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -55,6 +58,8 @@ namespace FixFlow.Api.Infrastructure.Data.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CommentId");
 
                     b.HasIndex("TenantId");
 
@@ -663,6 +668,12 @@ namespace FixFlow.Api.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("FixFlow.Api.Features.Attachments.RequestAttachment", b =>
                 {
+                    b.HasOne("FixFlow.Api.Features.Comments.RequestComment", "Comment")
+                        .WithMany("Attachments")
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("FixFlow.Api.Features.Requests.MaintenanceRequest", "Request")
                         .WithMany()
                         .HasForeignKey("RequestId")
@@ -680,6 +691,8 @@ namespace FixFlow.Api.Infrastructure.Data.Migrations
                         .HasForeignKey("UploadedById")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Comment");
 
                     b.Navigation("Request");
 
@@ -872,6 +885,11 @@ namespace FixFlow.Api.Infrastructure.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("FixFlow.Api.Features.Comments.RequestComment", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("FixFlow.Api.Features.Requests.MaintenanceRequest", b =>

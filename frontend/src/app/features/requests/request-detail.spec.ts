@@ -49,6 +49,7 @@ const COMMENTS: CommentItem[] = [
     createdAt: '2026-11-29T09:00:00Z',
     deleted: false,
     canDelete: true,
+    attachments: [],
   },
 ];
 
@@ -74,7 +75,6 @@ describe('RequestDetail', () => {
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
     http.match(`${REQUESTS_URL}/${request.id}/comments`).forEach((r) => r.flush(COMMENTS));
-    http.match(`${REQUESTS_URL}/${request.id}/attachments`).forEach((r) => r.flush([]));
     // The assign panel (Supervisors) loads the technicians once it renders; answer it, or whenStable never settles.
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
@@ -214,7 +214,12 @@ describe('RequestDetail', () => {
     convo.querySelector<HTMLFormElement>('form')!.requestSubmit();
     await fixture.whenStable();
     const sent = http.expectOne(`${REQUESTS_URL}/r1/comments`);
-    expect(sent.request.body).toEqual({ body: 'Tomorrow at 9.', internal: false });
+    const form = sent.request.body as FormData;
+    expect([form.get('body'), form.get('internal'), form.getAll('files')]).toEqual([
+      'Tomorrow at 9.',
+      'false',
+      [],
+    ]);
     sent.flush({ ...COMMENTS[0], id: 'c2', body: 'Tomorrow at 9.' });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -233,36 +238,41 @@ describe('RequestDetail', () => {
     );
   });
 
-  it('uploads a chosen file and stops an oversized one before sending', async () => {
+  it('sends a files-only message and stops an oversized file before sending', async () => {
     const { el, http, fixture } = await open(details(['comment'], 'Assigned'));
-    const panel = el.querySelector('app-attachments-panel')!;
-    const picker = panel.querySelector<HTMLInputElement>('input[type=file]')!;
+    const convo = el.querySelector('app-conversation')!;
+    const picker = convo.querySelector<HTMLInputElement>('input[type=file]')!;
     const choose = (file: File) => {
       Object.defineProperty(picker, 'files', { value: [file], configurable: true });
       picker.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
     };
 
     choose(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' }));
-    await fixture.whenStable();
-    fixture.detectChanges();
-    http.expectNone(`${REQUESTS_URL}/r1/attachments`);
-    expect(panel.querySelector('[role=alert]')?.textContent).toContain('larger than 10 MB');
+    expect(convo.querySelector('[role=alert]')?.textContent).toContain('larger than 10 MB');
+    expect(convo.querySelector('.chosen')).toBeNull();
 
-    choose(new File([new Uint8Array([0x89, 0x50])], 'leak.png', { type: 'image/png' }));
-    await new Promise((resolve) => setTimeout(resolve));
-    const sent = http.expectOne(`${REQUESTS_URL}/r1/attachments`);
-    expect((sent.request.body as FormData).get('file')).toBeInstanceOf(File);
+    const pdf = new File([new TextEncoder().encode('%PDF-1.7')], 'report.pdf', {
+      type: 'application/pdf',
+    });
+    choose(pdf);
+    expect(convo.querySelector('.chosen .name')?.textContent?.trim()).toBe('report.pdf');
+
+    convo.querySelector<HTMLFormElement>('form')!.requestSubmit(); // no text, but a file: allowed
+    await fixture.whenStable();
+    const sent = http.expectOne(`${REQUESTS_URL}/r1/comments`);
+    expect((sent.request.body as FormData).getAll('files')).toEqual([pdf]);
     sent.flush({
-      id: 'a1',
-      fileName: 'leak.png',
-      contentType: 'image/png',
-      size: 2,
-      uploadedBy: { id: 'u1', displayName: 'Rita', removed: false },
-      createdAt: '2026-11-30T08:00:00Z',
-      canDelete: true,
+      ...COMMENTS[0],
+      id: 'c2',
+      body: '',
+      attachments: [{ id: 'a1', fileName: 'report.pdf', contentType: 'application/pdf', size: 8 }],
     });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(panel.querySelector('.name')?.textContent?.trim()).toBe('leak.png');
+    expect(convo.querySelector('.chosen')).toBeNull();
+    expect(convo.querySelector('app-message-files .tile')?.getAttribute('aria-label')).toBe(
+      'Preview report.pdf',
+    );
   });
 });

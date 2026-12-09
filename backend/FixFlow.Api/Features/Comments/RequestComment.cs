@@ -1,3 +1,4 @@
+using FixFlow.Api.Features.Attachments;
 using FixFlow.Api.Features.Requests;
 using FixFlow.Api.Features.Users;
 using FixFlow.Api.Infrastructure.Tenancy;
@@ -8,7 +9,8 @@ namespace FixFlow.Api.Features.Comments;
 
 /// <summary>
 /// One message in a request's conversation (Phase 10). Internal ones (D12) are for Technicians and Supervisors only.
-/// Never edited; the author can delete it, which keeps the row (DeletedAt) so the conversation keeps its shape.
+/// Never edited; the author can delete it, which keeps the row (DeletedAt) so the conversation keeps its shape, and
+/// removes its files. Text, files, or both (D32): Body is empty for a files-only message.
 /// </summary>
 public class RequestComment : ITenantOwned
 {
@@ -24,6 +26,7 @@ public class RequestComment : ITenantOwned
     public bool IsInternal { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
+    public List<RequestAttachment> Attachments { get; set; } = [];
 }
 
 public class RequestCommentConfiguration : IEntityTypeConfiguration<RequestComment>
@@ -37,9 +40,13 @@ public class RequestCommentConfiguration : IEntityTypeConfiguration<RequestComme
     }
 }
 
-/// <summary>Body is null once deleted. CanDelete: the caller wrote it and it is not deleted yet.</summary>
+/// <summary>
+/// Body is null once deleted, "" for a files-only message. Attachments is empty once deleted.
+/// CanDelete: the caller wrote it and it is not deleted yet.
+/// </summary>
 public record CommentItem(
-    Guid Id, RequestPerson Author, string? Body, bool IsInternal, DateTimeOffset CreatedAt, bool Deleted, bool CanDelete);
+    Guid Id, RequestPerson Author, string? Body, bool IsInternal, DateTimeOffset CreatedAt, bool Deleted, bool CanDelete,
+    IReadOnlyList<AttachmentItem> Attachments);
 
-/// <summary>Internal: only a Technician or Supervisor may set it (D12).</summary>
+/// <summary>Sent as multipart/form-data with any number of "files". Internal: Technician or Supervisor only (D12).</summary>
 public record CreateCommentRequest(string? Body, bool Internal);

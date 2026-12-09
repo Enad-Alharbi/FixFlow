@@ -25,7 +25,7 @@ public class CommentTests(ApiFactory factory)
         Assert.Equal(["When will you come?", "Tomorrow morning.", "Needs a new valve, ordering it."], Bodies(await ListAsync(a.Supervisor, request)));
         Assert.Equal(["When will you come?", "Tomorrow morning."], Bodies(await ListAsync(a.Requester, request)));
 
-        // A requester can't write an internal one, and a comment needs text.
+        // A requester can't write an internal one, and a comment needs text (or a file: AttachmentTests).
         Assert.Equal("comment.not_allowed", await CodeAsync(await PostAsync(a.Requester, request, "Secret?", @internal: true)));
         var empty = await PostAsync(a.Requester, request, "   ");
         Assert.Equal("comment.body_invalid", await FieldCodeAsync(empty, "body"));
@@ -129,7 +129,10 @@ public class CommentTests(ApiFactory factory)
     }
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, JsonElement request, string body, bool @internal = false) =>
-        client.PostAsJsonAsync($"{Url(request)}/comments", new { body, @internal });
+        client.PostAsync($"{Url(request)}/comments", new MultipartFormDataContent
+        {
+            { new StringContent(body), "body" }, { new StringContent(@internal ? "true" : "false"), "internal" },
+        });
 
     private static Task<HttpResponseMessage> DeleteAsync(HttpClient client, JsonElement request, JsonElement comment) =>
         client.DeleteAsync($"{Url(request)}/comments/{comment.GetProperty("id").GetGuid()}");

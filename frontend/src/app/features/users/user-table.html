@@ -1,5 +1,5 @@
 <ng-container *transloco="let t">
-  <div class="filters" role="search">
+  <div class="filters" role="search" [class.global]="global()">
     <app-field [label]="t('users.search')">
       <input appInput type="search" [formControl]="searchBox" autocomplete="off" dir="auto" />
     </app-field>
@@ -11,6 +11,16 @@
         }
       </select>
     </app-field>
+    @if (global()) {
+      <app-field [label]="t('users.tenant')">
+        <select appInput (change)="setTenant($any($event.target).value)">
+          <option value="" [selected]="!tenant()">{{ t('users.allTenants') }}</option>
+          @for (x of tenants.value()?.items ?? []; track x.id) {
+            <option [value]="x.id" [selected]="x.id === tenant()">{{ x.name }}</option>
+          }
+        </select>
+      </app-field>
+    }
   </div>
 
   @if (users.error(); as error) {
