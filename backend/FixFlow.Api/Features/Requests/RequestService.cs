@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using System.Text.RegularExpressions;
+using FixFlow.Api.Features.Notifications;
 using FixFlow.Api.Features.Users;
 using FixFlow.Api.Infrastructure.Data;
 using FixFlow.Api.Infrastructure.Http;
@@ -32,7 +33,8 @@ public interface IRequestService
     Task<IReadOnlyList<TechnicianItem>> ListTechniciansAsync(CancellationToken cancellationToken);
 }
 
-public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, TimeProvider time) : IRequestService
+public partial class RequestService(
+    FixFlowDbContext db, ITenantContext tenant, TimeProvider time, NotificationWriter notifications) : IRequestService
 {
     // "REQ-000123", "req123", "123": the request number. Anything else is searched as text.
     [GeneratedRegex(@"^(?:req-?)?0*(\d{1,9})$", RegexOptions.IgnoreCase)]
@@ -132,7 +134,9 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
                 CreatedAt = now, UpdatedAt = now,
             };
             created.SetText(title, description);
-            db.MaintenanceRequests.Add(created);
+            db.MaintenanceRequests.Add(created); // gives created.Id its value
+            await notifications.AddAsync(NotificationType.RequestCreated, created.Id, actor.UserId, [], supervisors: true,
+                cancellationToken: cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return created.Id;
@@ -211,6 +215,10 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
         if (move.To == RequestStatus.Resolved) entity.ResolvedAt = now;
         if (name == RequestActions.NotFixed) entity.ResolvedAt = null;
         if (move.To == RequestStatus.Closed) entity.ClosedAt = now;
+        // Supervisors hear about the moves that may need them: the fix failed, or the request was withdrawn (D33).
+        await notifications.AddAsync(NotificationType.StatusChanged, entity.Id, actor.UserId,
+            [entity.RequesterId, StateOf(entity).TechnicianId],
+            supervisors: name is RequestActions.NotFixed or RequestActions.Cancel, action: name, cancellationToken);
         // No version from the client: the move table is the guard (a stale page's move is simply no longer allowed),
         // and the version loaded above still turns two moves at the same instant into one success and one 409.
         return await SaveAsync(actor, entity, rowVersion: null, cancellationToken);
@@ -271,6 +279,10 @@ public partial class RequestService(FixFlowDbContext db, ITenantContext tenant, 
                 {
                     RequestId = entity.Id, TechnicianId = technicianId, AssignedById = actor.UserId, AssignedAt = now,
                 });
+                await notifications.AddAsync(NotificationType.AssignedToYou, entity.Id, actor.UserId, [technicianId],
+                    cancellationToken: cancellationToken);
+                await notifications.AddAsync(NotificationType.TechnicianAssigned, entity.Id, actor.UserId, [entity.RequesterId],
+                    cancellationToken: cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
             }

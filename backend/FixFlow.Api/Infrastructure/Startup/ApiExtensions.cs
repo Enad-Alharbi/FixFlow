@@ -4,6 +4,7 @@ using FixFlow.Api.Features.Auth;
 using FixFlow.Api.Features.Categories;
 using FixFlow.Api.Features.Comments;
 using FixFlow.Api.Features.Locations;
+using FixFlow.Api.Features.Notifications;
 using FixFlow.Api.Features.Requests;
 using FixFlow.Api.Features.Platform;
 using FixFlow.Api.Features.Tenants;
@@ -76,6 +77,8 @@ public static class ApiExtensions
         services.AddScoped<IRequestService, RequestService>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<IAttachmentService, AttachmentService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<NotificationWriter>();
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.Section)
             .Validate(o => !string.IsNullOrWhiteSpace(o.Root), "Storage:Root is required.").ValidateOnStart();
         services.AddSingleton<IFileStorage, LocalFileStorage>();

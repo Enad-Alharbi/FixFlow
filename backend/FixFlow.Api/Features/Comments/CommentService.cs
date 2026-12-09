@@ -1,4 +1,5 @@
 using FixFlow.Api.Features.Attachments;
+using FixFlow.Api.Features.Notifications;
 using FixFlow.Api.Features.Requests;
 using FixFlow.Api.Features.Users;
 using FixFlow.Api.Infrastructure.Data;
@@ -26,7 +27,9 @@ public interface ICommentService
 /// Who may see and write on a request is decided by <see cref="IRequestService"/> (visibility and the "comment"
 /// action), so the comment rules never drift from the request rules.
 /// </summary>
-public class CommentService(FixFlowDbContext db, IRequestService requests, IAttachmentService attachments, TimeProvider time)
+public class CommentService(
+    FixFlowDbContext db, IRequestService requests, IAttachmentService attachments, NotificationWriter notifications,
+    TimeProvider time)
     : ICommentService
 {
     public async Task<Result<IReadOnlyList<CommentItem>>> ListAsync(
@@ -79,6 +82,10 @@ public class CommentService(FixFlowDbContext db, IRequestService requests, IAtta
         db.RequestComments.Add(comment);
         try
         {
+            // An internal message never reaches the requester, not even as a notification (D12, D33).
+            await notifications.AddAsync(NotificationType.CommentAdded, requestId, actor.UserId,
+                [request.Internal ? null : details.Value.Requester.Id, details.Value.Technician?.Id],
+                cancellationToken: cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
         catch
